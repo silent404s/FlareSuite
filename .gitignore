@@ -1,0 +1,11 @@
+# FlareSuite Local Private Data & Caches
+config.json
+data/
+*.log
+indexradar_error.log
+__pycache__/
+*/__pycache__/
+*/*/__pycache__/
+*.pyc
+.env
+.pytest_cache/

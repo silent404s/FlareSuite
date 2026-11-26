@@ -1,0 +1,11 @@
+{
+    "port": 5080,
+    "api_profiles": {},
+    "current_profile": "",
+    "captcha_api_key": "",
+    "use_captcha": true,
+    "threads": 2,
+    "delay": 2.0,
+    "batch_size": 10,
+    "theme": "dark"
+}

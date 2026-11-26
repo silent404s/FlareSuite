@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlareSuite — Unified Cloudflare & SEO Automation Suite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%238b0000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z%22/></svg>">
+</head>
+
+<body>
+
+  <!-- APP HEADER -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-section">
+        <div class="brand-logo">
+          <svg class="svg-icon" viewBox="0 0 24 24" style="stroke: #fff;">
+            <path
+              d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            FlareSuite
+            <span class="brand-badge">v2.0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- NAV TABS -->
+      <nav class="nav-tabs">
+        <button class="tab-btn active" data-tab="redirect">
+          <svg class="svg-icon" viewBox="0 0 24 24">
+            <path d="m16 3 4 4-4 4" />
+            <path d="M20 7H4" />
+            <path d="m8 21-4-4 4-4" />
+            <path d="M4 17h16" />
+          </svg>
+          <span>FlareRedirect</span>
+        </button>
+        <button class="tab-btn" data-tab="checker">
+          <svg class="svg-icon" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <span>Redirect Checker</span>
+        </button>
+        <button class="tab-btn" data-tab="portfolio">
+          <svg class="svg-icon" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+            <path d="M2 12h20" />
+          </svg>
+          <span>Domain Portfolio</span>
+        </button>
+        <button class="tab-btn" data-tab="pilot">
+          <svg class="svg-icon" viewBox="0 0 24 24">
+            <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
+            <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
+            <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+            <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+          </svg>
+          <span>FlarePilot</span>
+        </button>
+        <button class="tab-btn" data-tab="indexradar">
+          <svg class="svg-icon" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="6" />
+            <circle cx="12" cy="12" r="2" />
+          </svg>
+          <span>IndexRadar</span>
+        </button>
+        <button class="tab-btn" data-tab="settings">
+          <svg class="svg-icon" viewBox="0 0 24 24">
+            <path
+              d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span>Pengaturan</span>
+        </button>
+      </nav>
+
+      <!-- HEADER ACTIONS -->
+      <div class="header-actions">
+        <!-- GLOBAL TASK STATUS BADGE -->
+        <div id="globalTaskBadge"
+          style="display: none; align-items: center; gap: 8px; padding: 4px 12px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 20px; font-size: 12px; color: #fbbf24; font-weight: 500;"
+          title="Proses background aktif">
+          <span class="status-dot redirect"></span>
+          <span id="globalTaskLabel">Memproses...</span>
+        </div>
+        <div class="profile-pill" id="activeProfilePill">
+          <span class="status-dot ok"></span>
+          <span id="activeProfileLabel">Memuat Akun...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main class="main-wrapper">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: FLAREREDIRECT                       -->
+    <!-- ========================================== -->
+    <section class="tab-panel active" id="panel-redirect">
+      <!-- KPI STATS STRIP -->
+      <div class="stats-grid" id="redirectKpiStrip" style="margin-bottom: 16px;">
+        <div class="stat-card">
+          <span class="stat-label">Total Domain Terdaftar</span>
+          <span id="kpiTotalDomains" class="stat-value">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #34d399;">Normal 1x Redirect</span>
+          <span id="kpiSingleRedirects" class="stat-value" style="color: #34d399;">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #fbbf24;">Multiple Redirect (>1x)</span>
+          <span id="kpiMultipleRedirects" class="stat-value" style="color: #fbbf24;">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #7dd3fc;">Tanpa Redirect (200 OK)</span>
+          <span id="kpiNoRedirects" class="stat-value" style="color: #7dd3fc;">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: var(--text-muted);">Akun CF Siaga</span>
+          <span id="kpiAccountsCount" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <!-- QUICK LIVE TRACER -->
+      <div class="card" style="padding: 14px 20px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 280px;">
+            <svg class="svg-icon" viewBox="0 0 24 24" style="color: var(--text-muted);">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input type="text" id="quickTraceInput" class="input"
+              placeholder="Quick Live Tracer: ketik domain (cth: domainanda.com) lalu tekan Enter..."
+              style="font-family: var(--font-mono);">
+            <button class="btn btn-primary" id="btnQuickTrace">Lacak Live</button>
+          </div>
+          <div id="quickTraceResult" style="font-family: var(--font-mono); font-size: 12px; display: none;"></div>
+        </div>
+      </div>
+
+      <!-- ACTION BAR & FILTERS -->
+      <div class="action-bar" style="flex-direction: column; align-items: stretch; gap: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div class="filter-group">
+            <button class="btn btn-primary" id="btnOpenBulkModal">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="m16 3 4 4-4 4" />
+                <path d="M20 7H4" />
+                <path d="m8 21-4-4 4-4" />
+                <path d="M4 17h16" />
+              </svg>
+              <span>Bulk Redirect</span>
+            </button>
+            <button class="btn" id="btnOpenSingleModal">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M5 12h14" />
+                <path d="M12 5v14" />
+              </svg>
+              <span>Single Redirect</span>
+            </button>
+            <button class="btn" id="btnCheckLiveAll">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="2" />
+                <path
+                  d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14" />
+              </svg>
+              <span>Direct Live Check</span>
+            </button>
+            <button class="btn" id="btnOpenTargetExplorer" title="Buka direktori target tujuan (Reverse Redirect)">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <circle cx="12" cy="12" r="6" />
+                <circle cx="12" cy="12" r="2" />
+              </svg>
+              <span>Direktori Target</span>
+            </button>
+            <button class="btn" id="btnCopySelectedDomains" title="Copy domain yang dicentang ke clipboard">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <span>Copy Terpilih (<span id="copySelectedCount">0</span>)</span>
+            </button>
+            <button class="btn" id="btnCopyFilteredDomains"
+              title="Copy seluruh list domain yang sedang tampil/terfilter ke clipboard">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+              </svg>
+              <span>Copy List Domain</span>
+            </button>
+            <button class="btn btn-danger" id="btnDeleteBulkRedirects"
+              title="Hapus redirect rules untuk domain terpilih">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M3 6h18" />
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+              <span>Hapus Redirect Terpilih</span>
+            </button>
+          </div>
+          <div class="filter-group">
+            <button class="btn btn-ghost" id="btnCleanCacheRedirect" title="Bersihkan cache domain lokal">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                <path d="M21 3v5h-5" />
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                <path d="M8 16H3v5" />
+              </svg>
+              <span>Bersihkan Cache</span>
+            </button>
+            <button class="btn btn-ghost" id="btnSyncAllAccounts"
+              title="Tarik dan perbarui domain dari seluruh akun Cloudflare sekaligus (Global)">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                <path d="M16 21h5v-5" />
+              </svg>
+              <span>Sync Semua Akun</span>
+            </button>
+            <div style="position: relative; display: inline-block;">
+              <button class="btn btn-ghost" id="btnSyncSpecificAccount"
+                title="Pilih akun Cloudflare tertentu yang ingin disinkronkan">
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span>Sync Akun Tertentu</span>
+                <svg class="svg-icon" viewBox="0 0 24 24"
+                  style="width: 12px; height: 12px; margin-left: 2px; opacity: 0.7;">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              <div id="syncSpecificDropdown"
+                style="display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 250px; background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); box-shadow: 0 12px 30px rgba(0,0,0,0.7); z-index: 100; overflow: hidden; padding: 4px 0;">
+                <!-- Populated dynamically with specific accounts -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Controls Row -->
+      <div
+        style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--border-subtle); padding: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1;">
+          <div style="position: relative; min-width: 200px; flex: 1; max-width: 280px;">
+            <input type="text" id="domainSearchInput" class="input" placeholder="Cari domain sumber (asal)..."
+              style="width: 100%;">
+          </div>
+          <div
+            style="position: relative; min-width: 260px; flex: 1.2; max-width: 380px; display: flex; align-items: center;">
+            <input type="text" id="searchTargetInput" class="input"
+              placeholder="Cari URL/domain tujuan (misal: domain.com)..."
+              style="width: 100%; padding-right: 28px; font-family: var(--font-mono);">
+            <button id="clearTargetSearchBtn" type="button"
+              style="display: none; position: absolute; right: 8px; background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; padding: 0 4px;"
+              title="Hapus filter target">&times;</button>
+          </div>
+          <select id="accountFilterSelect" class="select" style="width: 150px;">
+            <option value="all">Semua Akun</option>
+          </select>
+          <select id="statusFilterSelect" class="select" style="width: 170px;">
+            <option value="all">Semua Status</option>
+            <option value="normal">Normal 1x Redirect</option>
+            <option value="multiple">Multiple (>1x)</option>
+            <option value="no_redirect">Tanpa Redirect (200 OK)</option>
+            <option value="untested">Belum Diperiksa</option>
+          </select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <label for="pageSizeSelect" style="font-size: 12px; color: var(--text-muted);">Tampilkan:</label>
+          <select id="pageSizeSelect" class="select" style="width: 110px;">
+            <option value="50">50 Baris</option>
+            <option value="100" selected>100 Baris</option>
+            <option value="250">250 Baris</option>
+            <option value="all">Semua</option>
+          </select>
+        </div>
+      </div>
+      </div>
+
+      <!-- TARGET SEARCH BANNER -->
+      <div id="targetSearchBanner"
+        style="display: none; margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 12px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: var(--radius-sm); padding: 10px 16px; font-size: 13px; color: #7dd3fc;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" style="color: #38bdf8;">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="6" />
+            <circle cx="12" cy="12" r="2" />
+          </svg>
+          <span>Memfilter domain yang mengarah ke target: <strong id="targetSearchQueryText"
+              style="color: #fff; font-family: var(--font-mono);">-</strong> (<span id="targetSearchCount"
+              style="font-weight: 600;">0</span> domain ditemukan)</span>
+        </div>
+        <button id="btnResetTargetFilter" class="btn btn-sm"
+          style="border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; background: transparent; height: 26px; padding: 0 10px; font-size: 11.5px; cursor: pointer;">Reset
+          Filter Target</button>
+      </div>
+
+      <!-- LIVE TASK PROGRESS BAR (FOR LIVE CHECK & BULK REDIRECT) -->
+      <div id="redirectProgressBox"
+        style="display: none; margin-bottom: 14px; background: var(--bg-surface-raised); border: 1px solid var(--border-default); border-radius: var(--radius-sm); padding: 12px 16px;">
+        <div
+          style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="status-dot redirect" id="redirectProgressDot"></span>
+            <span id="redirectProgressLabel" style="font-weight: 500; color: #fff;">Memproses...</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span id="redirectProgressCount"
+              style="font-family: var(--font-mono); font-size: 12px; color: var(--accent); font-weight: 600;">0 / 0
+              (0%)</span>
+            <button class="btn btn-sm btn-danger" id="btnCancelRedirectTask"
+              style="height: 26px; padding: 0 10px; font-size: 11px;">Batalkan</button>
+          </div>
+        </div>
+        <div class="progress-bar-container"
+          style="height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden;">
+          <div class="progress-bar-fill" id="redirectProgressBar"
+            style="width: 0%; height: 100%; background: var(--accent); transition: width 0.3s ease;"></div>
+        </div>
+      </div>
+
+      <!-- DOMAINS TABLE -->
+      <div class="table-container" style="max-height: calc(100vh - 310px); min-height: 400px;">
+        <table class="data-table" id="domainsTable">
+          <thead>
+            <tr>
+              <th style="width: 40px; text-align: center;">
+                <input type="checkbox" id="selectAllCheckbox">
+              </th>
+              <th>Nama Domain / Zone</th>
+              <th>Akun Cloudflare</th>
+              <th>Live Status (HTTP Tracer)</th>
+              <th>Target Pengalihan (301)</th>
+              <th style="text-align: right;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="domainsTableBody">
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                Memuat data domain...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- PAGINATION -->
+      <div
+        style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px; font-size: 13px; color: var(--text-muted);">
+        <div id="tableInfoText">Menampilkan 0 domain</div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-sm" id="btnPrevPage">Sebelumnya</button>
+          <span id="pageNumberText" style="padding: 6px 10px; font-family: var(--font-mono);">1 / 1</span>
+          <button class="btn btn-sm" id="btnNextPage">Selanjutnya</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ========================================== -->
+    <!-- TAB: REDIRECT CHECKER (BULK & SINGLE)      -->
+    <!-- ========================================== -->
+    <section class="tab-panel" id="panel-checker">
+      <!-- QUICK SINGLE TRACER -->
+      <div class="card" style="padding: 16px 20px; margin-bottom: 20px;">
+        <div class="card-title" style="margin-bottom: 10px;">
+          <span>Quick Single Redirect Tracer</span>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <input type="text" id="checkerSingleInput" class="input"
+            placeholder="Ketik atau tempel URL/domain (contoh: https://bit.ly/xyz atau domain.com/promo)..."
+            style="font-family: var(--font-mono);">
+          <button class="btn btn-primary" id="btnCheckerSingleTrace" style="min-width: 140px;">Lacak Redirect</button>
+        </div>
+        <div id="checkerSingleResultBox"
+          style="display: none; margin-top: 14px; padding: 12px 16px; background: var(--bg-surface-raised); border: 1px solid var(--border-default); border-radius: var(--radius-sm);">
+        </div>
+      </div>
+
+      <!-- STATS COUNTERS -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Total URL</span>
+          <span class="stat-value" id="checkerStatTotal">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Sudah Diperiksa</span>
+          <span class="stat-value" id="checkerStatChecked">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #34d399;">Normal Redirect (1x)</span>
+          <span class="stat-value" style="color: #34d399;" id="checkerStatDirect">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #fbbf24;">Multiple (>1x)</span>
+          <span class="stat-value" style="color: #fbbf24;" id="checkerStatMultiple">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #7dd3fc;">Direct (200 OK)</span>
+          <span class="stat-value" style="color: #7dd3fc;" id="checkerStatNoRedirect">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #f87171;">Error / Loop</span>
+          <span class="stat-value" style="color: #f87171;" id="checkerStatError">0</span>
+        </div>
+      </div>
+
+      <!-- BULK CHECKER WORKSPACE -->
+      <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px;">
+        <!-- LEFT: INPUT & SETTINGS -->
+        <div class="card">
+          <div class="card-title">
+            <span>Input Bulk URL / Domain</span>
+            <button class="btn btn-sm btn-ghost" id="btnCheckerClearInput">Bersihkan</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Daftar URL / Domain (1 per baris):</label>
+            <textarea id="checkerBulkInput" class="textarea" rows="12"
+              placeholder="contoh1.com&#10;http://contoh2.com/promo&#10;https://bit.ly/contoh&#10;sub.domain.com/landing"></textarea>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+            <div>
+              <label class="form-label">Kecepatan (Threads):</label>
+              <select id="checkerThreadsSelect" class="select">
+                <option value="5">5 Workers</option>
+                <option value="10" selected>10 Workers (Cepat)</option>
+                <option value="15">15 Workers (Ultra)</option>
+                <option value="20">20 Workers (Maksimal)</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">Timeout (Detik):</label>
+              <select id="checkerTimeoutSelect" class="select">
+                <option value="4">4 Detik</option>
+                <option value="6" selected>6 Detik (Rekomendasi)</option>
+                <option value="10">10 Detik</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-primary" id="btnCheckerStartBulk">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <polygon points="6 3 20 12 6 21 6 3" />
+              </svg>
+              <span>Mulai Cek Redirect</span>
+            </button>
+            <button class="btn btn-danger" id="btnCheckerStopBulk" disabled>
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <rect width="16" height="16" x="4" y="4" rx="2" />
+              </svg>
+              <span>Batalkan</span>
+            </button>
+            <button class="btn btn-ghost" id="btnCheckerReset" title="Reset antrean jika proses selesai atau macet">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                <path d="M21 3v5h-5" />
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                <path d="M8 16H3v5" />
+              </svg>
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- RIGHT: RESULTS & ANALYSIS -->
+        <div class="card" style="display: flex; flex-direction: column;">
+          <div class="card-title">
+            <span>Hasil Pemeriksaan Live Redirect</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="btn btn-sm btn-ghost" id="btnCheckerCopyFinalUrls">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+                <span>Target Akhir</span>
+              </button>
+              <button class="btn btn-sm btn-ghost" id="btnCheckerCopyMultiple">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+                <span>Multiple (>1x)</span>
+              </button>
+              <button class="btn btn-sm" id="btnCheckerExportCsv">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" x2="12" y1="15" y2="3" />
+                </svg>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- PROGRESS BAR -->
+          <div id="checkerProgressBox" style="display: none; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;">
+              <span id="checkerProgressLabel">Memeriksa URL...</span>
+              <span id="checkerProgressCount" style="font-family: var(--font-mono);">0 / 0</span>
+            </div>
+            <div class="progress-bar-container">
+              <div class="progress-bar-fill" id="checkerProgressBar"></div>
+            </div>
+          </div>
+
+          <!-- FILTERS BAR -->
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm btn-checker-filter active" data-filter="all">Semua</button>
+              <button class="btn btn-sm btn-checker-filter" data-filter="redirect">Redirect (1x)</button>
+              <button class="btn btn-sm btn-checker-filter" data-filter="multiple">Multiple (>1x)</button>
+              <button class="btn btn-sm btn-checker-filter" data-filter="no_redirect">Direct (200 OK)</button>
+              <button class="btn btn-sm btn-checker-filter" data-filter="error">Error/Loop</button>
+            </div>
+            <input type="text" id="checkerSearchTable" class="input" placeholder="Filter hasil..."
+              style="width: 160px; height: 30px; font-size: 12px;">
+          </div>
+
+          <!-- TABLE -->
+          <div class="table-container" style="flex: 1; max-height: calc(100vh - 360px); min-height: 420px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 35px;">No</th>
+                  <th>Input URL / Domain</th>
+                  <th>Status Awal</th>
+                  <th>Status Akhir</th>
+                  <th>Hops</th>
+                  <th>URL Tujuan Akhir</th>
+                  <th>Respon</th>
+                  <th style="text-align: right;">Detail Rantai</th>
+                </tr>
+              </thead>
+              <tbody id="checkerResultsTableBody">
+                <tr>
+                  <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                    Masukkan daftar URL atau domain di sebelah kiri lalu klik "Mulai Cek Redirect".
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ========================================== -->
+    <!-- TAB: DOMAIN PORTFOLIO                      -->
+    <!-- ========================================== -->
+    <section class="tab-panel" id="panel-portfolio">
+      <!-- PORTFOLIO METRICS BAR -->
+      <div
+        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px;">
+        <div class="stat-card">
+          <div class="stat-label">Total Domain</div>
+          <div class="stat-value" id="metricPortfolioTotal">0</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Terdaftar di portofolio</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label" style="color: #f87171;">Expired Hari Ini</div>
+          <div class="stat-value" style="color: #f87171;" id="metricPortfolioExpToday">0</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Jatuh tempo saat ini</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label" style="color: #fbbf24;">Kritis (&le; 7 Hari)</div>
+          <div class="stat-value" style="color: #fbbf24;" id="metricPortfolioExp7">0</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Segera kadaluwarsa</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label" style="color: #fbbf24;">Waspada (&le; 30 Hari)</div>
+          <div class="stat-value" style="color: #fbbf24;" id="metricPortfolioExp30">0</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Dalam kurun 1 bulan</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label" style="color: var(--text-muted);">Won't Renew (Drop)</div>
+          <div class="stat-value" style="color: var(--text-muted);" id="metricPortfolioWontRenew">0</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Dilepas / tidak diperpanjang</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label" style="color: #34d399;">Akun Registrar</div>
+          <div class="stat-value" style="color: #34d399;" id="metricPortfolioAccounts">0</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Terintegrasi API</div>
+        </div>
+      </div>
+
+      <!-- MAIN PORTFOLIO CARD -->
+      <div class="card">
+        <!-- TOOLBAR & FILTERS -->
+        <div
+          style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--border-default); margin-bottom: 16px;">
+          <!-- Left: Subfilter Pills (Expired Monitor Rentang Lengkap) -->
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;" id="portfolioFilterPills">
+            <button class="btn btn-sm portfolio-pill active btn-primary" data-filter="all">Semua (<span
+                id="pillCountAll">0</span>)</button>
+            <button class="btn btn-sm portfolio-pill" data-filter="today">Hari Ini (<span
+                id="pillCountToday">0</span>)</button>
+            <button class="btn btn-sm portfolio-pill" data-filter="exp7">&le; 7 Hari (<span
+                id="pillCountExp7">0</span>)</button>
+            <button class="btn btn-sm portfolio-pill" data-filter="exp30">&le; 30 Hari (<span
+                id="pillCountExp30">0</span>)</button>
+            <button class="btn btn-sm portfolio-pill" data-filter="exp60">&le; 60 Hari (<span
+                id="pillCountExp60">0</span>)</button>
+            <button class="btn btn-sm portfolio-pill" data-filter="expired">Sudah Lewat (<span
+                id="pillCountExpired">0</span>)</button>
+            <button class="btn btn-sm portfolio-pill" data-filter="wont_renew">Drop (<span
+                id="pillCountWontRenew">0</span>)</button>
+            <button class="btn btn-sm portfolio-pill" data-filter="favorites">Favorit (<span
+                id="pillCountFavorites">0</span>)</button>
+          </div>
+
+          <!-- Right: Actions (Sync per-akun & Upload Gname berada di Kelola Akun) -->
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button class="btn btn-sm" id="btnOpenPortfolioNsProfiles"
+              title="Beri nama alias CF untuk pasangan Nameserver & cek NS kosong via DoH gratis">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                <rect x="2" y="2" width="20" height="8" rx="2" ry="2" />
+                <rect x="2" y="14" width="20" height="8" rx="2" ry="2" />
+                <line x1="6" y1="6" x2="6.01" y2="6" />
+                <line x1="6" y1="18" x2="6.01" y2="18" />
+              </svg>
+              <span>Nameservers (CF)</span>
+            </button>
+            <button class="btn btn-sm" id="btnOpenPortfolioImport">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                <path d="M5 12h14" />
+                <path d="M12 5v14" />
+              </svg>
+              <span>Tambah / Import</span>
+            </button>
+            <button class="btn btn-sm" id="btnOpenPortfolioMissingFinder">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span>Cek Missing</span>
+            </button>
+            <button class="btn btn-sm btn-primary" id="btnOpenPortfolioAccounts">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                <circle cx="7.5" cy="15.5" r="5.5" />
+                <path d="m21 2-9.6 9.6" />
+                <path d="m15.5 7.5 3 3L22 7l-3-3" />
+              </svg>
+              <span>Kelola Akun &amp; Sync</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- SEARCH & ADVANCED FILTER BAR -->
+        <div style="display: grid; grid-template-columns: 1.4fr 170px 190px 210px auto; gap: 10px; margin-bottom: 12px;">
+          <div>
+            <input type="text" id="portfolioSearchInput" class="input" placeholder="Cari domain, alias CF, tag, atau catatan...">
+          </div>
+          <div>
+            <select id="portfolioRegistrarFilter" class="select">
+              <option value="">Semua Registrar</option>
+              <option value="godaddy">GoDaddy</option>
+              <option value="spaceship">Spaceship</option>
+              <option value="namecheap">Namecheap</option>
+              <option value="dynadot">Dynadot</option>
+              <option value="domainesia">Domainesia</option>
+              <option value="namebright">NameBright</option>
+              <option value="gname">Gname</option>
+              <option value="manual">Manual / Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <select id="portfolioAccountFilter" class="select">
+              <option value="">Semua Akun Registrar</option>
+            </select>
+          </div>
+          <div>
+            <select id="portfolioNsFilter" class="select">
+              <option value="">Semua Nameserver</option>
+              <option value="__empty__">Tanpa NS (Kosong)</option>
+            </select>
+          </div>
+          <div>
+            <button class="btn btn-sm btn-ghost" id="btnResetPortfolioFilters" style="height: 36px;">Reset</button>
+          </div>
+        </div>
+
+        <!-- BULK ACTIONS TOOLBAR -->
+        <div id="portfolioBulkBar"
+          style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; margin-bottom: 12px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px; font-size: 12px;">
+          <span style="color: var(--text-secondary); margin-right: 4px;">
+            <strong id="pfSelectedCount" style="color: #fff;">0</strong> dipilih
+          </span>
+          <button class="btn btn-sm" id="btnPfBulkCopyDomains" disabled>Copy Domain</button>
+          <button class="btn btn-sm" id="btnPfBulkCopyWithExpiry" disabled>Copy Domain + Expired</button>
+          <button class="btn btn-sm btn-ghost" id="btnPfBulkAddTag" disabled>+ Tag</button>
+          <button class="btn btn-sm btn-ghost" id="btnPfBulkRemoveTag" disabled>- Tag</button>
+          <button class="btn btn-sm btn-danger" id="btnPfBulkDrop" disabled>Tandai Drop</button>
+          <button class="btn btn-sm btn-ghost" id="btnPfBulkRestore" disabled>Pulihkan (Keep)</button>
+          <span style="margin-left: auto; color: var(--text-muted); font-size: 11px;" id="pfSortHint">Urutan: Terdekat Expired</span>
+        </div>
+
+        <!-- DOMAINS DATA TABLE (COMPACT SINGLE-LINE LAYOUT) -->
+        <div class="table-container" style="max-height: 620px; overflow-y: auto;">
+          <table class="table portfolio-compact-table" id="tablePortfolioDomains">
+            <thead>
+              <tr>
+                <th style="width: 34px; text-align: center;">
+                  <input type="checkbox" id="pfSelectAllCheckbox" title="Pilih semua di halaman ini">
+                </th>
+                <th style="width: 44px; text-align: center;">No</th>
+                <th style="width: 44px; text-align: center;">Copy</th>
+                <th style="min-width: 220px;">Domain</th>
+                <th style="min-width: 170px;">Registrar &amp; Akun</th>
+                <th style="min-width: 210px;">Expired (Sisa Hari)</th>
+                <th style="min-width: 175px;">NS (CF / Parkir)</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyPortfolioDomains">
+              <tr>
+                <td colspan="7" style="text-align: center; padding: 32px; color: var(--text-muted);">
+                  Memuat data portofolio domain...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- PAGINATION & FOOTER -->
+        <div
+          style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-default); font-size: 12px; color: var(--text-muted);">
+          <div>
+            Menampilkan <span id="portfolioPageRange" style="color: #fff; font-weight: 600;">0 - 0</span> dari <span
+              id="portfolioTotalFiltered" style="color: #fff; font-weight: 600;">0</span> domain
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button class="btn btn-sm" id="btnPortfolioPrevPage" disabled>Sebelumnya</button>
+            <span>Halaman <strong id="portfolioCurrentPage" style="color: #fff;">1</strong></span>
+            <button class="btn btn-sm" id="btnPortfolioNextPage" disabled>Selanjutnya</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: FLAREPILOT                          -->
+    <!-- ========================================== -->
+    <section class="tab-panel" id="panel-pilot">
+      <div style="display: grid; grid-template-columns: 380px 1fr; gap: 20px;">
+
+        <!-- INPUT AREA (LEFT PANEL) -->
+        <div class="card" style="display: flex; flex-direction: column;">
+          <div class="card-title">
+            <span>Input Domain & Konfigurasi</span>
+            <button class="btn btn-sm btn-ghost" id="btnPilotClearInput">Bersihkan</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">
+              Daftar Domain (1 per baris, format: <code>domain.com</code> atau <code>domain.com, 103.1.2.3</code>):
+            </label>
+            <textarea id="pilotDomainsInput" class="textarea" rows="8"
+              placeholder="contoh1.com&#10;contoh2.com, 103.123.45.6&#10;contoh3.com 103.123.45.7"
+              style="font-family: var(--font-mono);"></textarea>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label class="form-label">Default Target IPv4 (Global):</label>
+            <input type="text" id="pilotGlobalIp" class="input" placeholder="contoh: 103.152.112.50"
+              style="font-family: var(--font-mono);">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label class="form-label">Profil Cloudflare (Default):</label>
+            <select id="pilotProfileSelect" class="select">
+              <option value="auto">Auto-Detect (Cari di semua akun)</option>
+            </select>
+          </div>
+
+          <div
+            style="display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 14px; background: rgba(255,255,255,0.02); padding: 10px; border-radius: 6px; border: 1px solid var(--border-subtle);">
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer;">
+              <input type="checkbox" id="pilotProxiedCheck" checked>
+              <span>Aktifkan Cloudflare Proxy (CDN)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer;">
+              <input type="checkbox" id="pilotPointWwwCheck" checked>
+              <span>Point juga subdomain <code>www</code></span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer;">
+              <input type="checkbox" id="pilotAutoSslCheck" checked>
+              <span>Set SSL mode ke <strong>Flexible</strong></span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer;">
+              <input type="checkbox" id="pilotAlwaysHttpsCheck" checked>
+              <span>Aktifkan <strong>Always Use HTTPS</strong></span>
+            </label>
+          </div>
+
+          <!-- LOAD TO QUEUE BUTTON -->
+          <div style="margin-top: auto;">
+            <button class="btn btn-primary" id="btnPilotLoadQueue"
+              style="width: 100%; justify-content: center; font-size: 13px; font-weight: 600;">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M12 5v14" />
+                <path d="m19 12-7 7-7-7" />
+              </svg>
+              <span>Masukkan ke Antrian Domain</span>
+            </button>
+            <p style="font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 6px;">
+              Domain akan ditata ke tabel antrian di sebelah kanan sebelum dieksekusi.
+            </p>
+          </div>
+        </div>
+
+        <!-- QUEUE & EXECUTION HUB (RIGHT PANEL) -->
+        <div class="card" style="display: flex; flex-direction: column;">
+          <!-- TOOLBAR HEADER -->
+          <div
+            style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-default);">
+            <div style="font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+              <span>Antrian Domain:</span>
+              <span class="badge badge-neutral" id="pilotQueueCountBadge">0 Domain</span>
+            </div>
+
+            <!-- ACTION BUTTONS WITH CONFIRMATION GUARDS -->
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="btn btn-sm btn-primary" id="btnPilotPointIp" title="Pointing A Record ke Target IP">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <path d="m16 3 4 4-4 4" />
+                  <path d="M20 7H4" />
+                  <path d="m8 21-4-4 4-4" />
+                  <path d="M4 17h16" />
+                </svg>
+                <span>Point Domain IP</span>
+              </button>
+              <button class="btn btn-sm" id="btnPilotAddZones" title="Buat zone baru di Cloudflare">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                  <path d="M2 12h20" />
+                </svg>
+                <span>Bulk Add Zones</span>
+              </button>
+              <button class="btn btn-sm" id="btnPilotExtractNs" title="Ambil Nameserver Cloudflare">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                  <polyline points="14 2 14 8 20 8" />
+                </svg>
+                <span>Ekstrak NS</span>
+              </button>
+              <button class="btn btn-sm" id="btnPilotSetSslOnly" title="Ubah mode SSL ke Flexible">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span>Set SSL</span>
+              </button>
+              <button class="btn btn-sm btn-danger" id="btnPilotClearQueue" title="Kosongkan seluruh antrian saat ini">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+                <span>Kosongkan</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- PROGRESS BAR (DURING TASK) -->
+          <div id="pilotProgressBox"
+            style="display: none; margin-bottom: 14px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-default); border-radius: 6px; padding: 10px 14px;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 6px;">
+              <span id="pilotProgressLabel" style="font-weight: 600; color: #fff;">Memproses antrian...</span>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span id="pilotProgressCount"
+                  style="font-family: var(--font-mono); color: var(--brand); font-weight: 600;">0 / 0</span>
+                <button class="btn btn-sm btn-danger" id="btnPilotCancelTask"
+                  style="height: 24px; padding: 0 8px; font-size: 11px;">Batalkan</button>
+              </div>
+            </div>
+            <div class="progress-bar-container">
+              <div class="progress-bar-fill" id="pilotProgressBar"></div>
+            </div>
+          </div>
+
+          <!-- QUEUE DATA TABLE -->
+          <div class="table-container"
+            style="flex: 1; max-height: calc(100vh - 390px); min-height: 400px; overflow-y: auto;">
+            <table class="table" id="tablePilotQueue">
+              <thead>
+                <tr>
+                  <th style="width: 35px; text-align: center;">No</th>
+                  <th style="min-width: 170px;">Domain</th>
+                  <th style="width: 140px;">Target IPv4</th>
+                  <th style="width: 110px;">Profil CF</th>
+                  <th style="width: 70px; text-align: center;">Proxy</th>
+                  <th style="width: 110px;">Status</th>
+                  <th style="min-width: 170px;">Nameservers / Keterangan</th>
+                  <th style="width: 60px; text-align: right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="pilotQueueTableBody">
+                <tr>
+                  <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 50px;">
+                    <div style="font-weight: 600; font-size: 13px; color: #fff;">Antrian Domain Kosong</div>
+                    <div style="font-size: 11px; margin-top: 4px;">Ketik atau tempel daftar domain pada panel sebelah
+                      kiri, lalu klik <strong>Masukkan ke Antrian Domain</strong>.</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- FOOTER ACTIONS -->
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-default); font-size: 12px;">
+            <div style="color: var(--text-muted); font-size: 11px;">
+              Periksa dan edit baris domain yang salah sebelum menekan tombol aksi.
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-sm btn-ghost" id="btnPilotCopyNs" disabled>
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+                <span>Salin Nameservers</span>
+              </button>
+              <button class="btn btn-sm btn-ghost" id="btnPilotExportResults" disabled>
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" x2="12" y1="15" y2="3" />
+                </svg>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ========================================== -->
+    <!-- TAB 3: INDEXRADAR                          -->
+    <!-- ========================================== -->
+    <section class="tab-panel" id="panel-indexradar">
+      <!-- STATS COUNTERS -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Total Domain</span>
+          <span class="stat-value" id="radarStatTotal">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Sudah Diperiksa</span>
+          <span class="stat-value" id="radarStatChecked">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #34d399;">INDEX (Terindeks)</span>
+          <span class="stat-value" style="color: #34d399;" id="radarStatIndexed">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">NO INDEX</span>
+          <span class="stat-value" style="color: var(--text-muted);" id="radarStatUnindexed">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #fbbf24;">CAPTCHA</span>
+          <span class="stat-value" style="color: #fbbf24;" id="radarStatCaptcha">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label" style="color: #f87171;">Gagal / Error</span>
+          <span class="stat-value" style="color: #f87171;" id="radarStatFailed">0</span>
+        </div>
+      </div>
+
+      <!-- LIVE TASK PROGRESS BAR (FOR INDEXRADAR CRAWLER) -->
+      <div id="radarProgressBox"
+        style="display: none; margin-bottom: 14px; background: var(--bg-surface-raised); border: 1px solid var(--border-default); border-radius: var(--radius-sm); padding: 12px 16px;">
+        <div
+          style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="status-dot redirect" id="radarProgressDot"></span>
+            <span id="radarProgressLabel" style="font-weight: 500; color: #fff;">Memeriksa indeks Google...</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span id="radarProgressCount"
+              style="font-family: var(--font-mono); font-size: 12px; color: var(--accent); font-weight: 600;">0 / 0
+              (0%)</span>
+          </div>
+        </div>
+        <div class="progress-bar-container"
+          style="height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden;">
+          <div class="progress-bar-fill" id="radarProgressBar"
+            style="width: 0%; height: 100%; background: var(--accent); transition: width 0.3s ease;"></div>
+        </div>
+      </div>
+
+      <!-- MAIN INDEXRADAR CARD -->
+      <div class="card">
+        <div class="card-title">
+          <span>Google SERP Index Checker (site:domain.com)</span>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="badge badge-neutral" id="radar2CaptchaBalanceBadge">2Captcha: Mengecek...</span>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px;">
+          <!-- INPUT & CONFIG -->
+          <div>
+            <div class="form-group">
+              <label class="form-label">Daftar Domain yang Akan Dicek (1 per baris):</label>
+              <textarea id="radarDomainsInput" class="textarea" rows="12"
+                placeholder="domain1.com&#10;domain2.com&#10;https://domain3.com/subpage"></textarea>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
+              <div>
+                <label class="form-label">Worker Threads:</label>
+                <input type="number" id="radarThreadsInput" class="input" min="1" max="6" value="2">
+              </div>
+              <div>
+                <label class="form-label">Delay (Detik):</label>
+                <input type="number" id="radarDelayInput" class="input" min="0.5" step="0.5" value="2.0">
+              </div>
+            </div>
+
+            <label
+              style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 20px; cursor: pointer;">
+              <input type="checkbox" id="radarUseCaptchaCheck" checked>
+              <span>Auto-solve reCAPTCHA dengan 2Captcha</span>
+            </label>
+
+            <!-- ACTION CONTROLS -->
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button class="btn btn-primary" id="btnRadarStart">
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <polygon points="6 3 20 12 6 21 6 3" />
+                </svg>
+                <span>Mulai Cek Indeks</span>
+              </button>
+              <button class="btn" id="btnRadarPause" disabled>
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <rect width="4" height="16" x="6" y="4" />
+                  <rect width="4" height="16" x="14" y="4" />
+                </svg>
+                <span>Pause</span>
+              </button>
+              <button class="btn btn-danger" id="btnRadarStop" disabled>
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <rect width="16" height="16" x="4" y="4" rx="2" />
+                </svg>
+                <span>Berhenti</span>
+              </button>
+              <button class="btn btn-ghost" id="btnRadarReset" title="Reset antrean IndexRadar jika macet">
+                <svg class="svg-icon" viewBox="0 0 24 24">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                  <path d="M21 3v5h-5" />
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                  <path d="M8 16H3v5" />
+                </svg>
+                <span>Reset</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- RESULTS TABLE & EXPORT -->
+          <div style="display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <div style="font-weight: 600; font-size: 13px;">Hasil Pengecekan Real-Time:</div>
+              <div style="display: flex; gap: 8px;">
+                <button class="btn btn-sm btn-ghost" id="btnRadarCopyIndexed">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                  <span>Copy INDEX</span>
+                </button>
+                <button class="btn btn-sm btn-ghost" id="btnRadarCopyUnindexed">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                  <span>Copy NO INDEX</span>
+                </button>
+                <button class="btn btn-sm" id="btnRadarExportCsv">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" x2="12" y1="15" y2="3" />
+                  </svg>
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-container" style="flex: 1; max-height: calc(100vh - 360px); min-height: 420px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width: 40px;">No</th>
+                    <th>Domain</th>
+                    <th>Status</th>
+                    <th>Jumlah Halaman</th>
+                    <th>Detail Keterangan</th>
+                    <th>Waktu</th>
+                  </tr>
+                </thead>
+                <tbody id="radarResultsTableBody">
+                  <tr>
+                    <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                      Masukkan daftar domain lalu klik "Mulai Cek Indeks".
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ========================================== -->
+    <!-- TAB 4: AKUN & PENGATURAN                   -->
+    <!-- ========================================== -->
+    <section class="tab-panel" id="panel-settings">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+
+        <!-- FORM TAMBAH AKUN BARU -->
+        <div class="card">
+          <div class="card-title">
+            <span>Tambah Akun Cloudflare Baru</span>
+            <span class="badge badge-success">Custom Token Aman</span>
+          </div>
+
+          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.6;">
+            Buat 1 Custom API Token di Cloudflare pada kategori <strong>Zone</strong> (Scope: <strong>All
+              zones</strong>):<br>
+            Pilih izin: <code>DNS:Edit</code>, <code>Single Redirect:Edit</code>, <code>Zone:Edit</code>, dan
+            <code>Zone Settings:Edit</code>.<br>
+            <span style="color: var(--text-secondary); font-size: 11px;">(Izin kategori Account bersifat opsional dan
+              tidak wajib).</span>
+          </p>
+
+          <div class="form-group">
+            <label class="form-label">Nama Profil Akun (Bebas / Pengenal):</label>
+            <input type="text" id="accLabelInput" class="input" placeholder="contoh: Akun Utama 1">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Cloudflare API Token:</label>
+            <input type="password" id="accTokenInput" class="input" placeholder="Tempel API Token Cloudflare di sini..."
+              style="font-family: var(--font-mono);">
+          </div>
+
+          <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+            <button class="btn" id="btnTestTokenPerms">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span>Tes Izin Token</span>
+            </button>
+            <button class="btn btn-primary" id="btnSaveAccount">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+              <span>Simpan Akun</span>
+            </button>
+          </div>
+
+          <!-- CHECKLIST HASIL TES IZIN TOKEN -->
+          <div id="tokenTestBox" style="display: none; border-top: 1px solid var(--border-default); padding-top: 14px;">
+            <div style="font-weight: 600; font-size: 13px; margin-bottom: 8px;">Hasil Pengujian Izin Token:</div>
+            <div class="perm-list" id="tokenPermList"></div>
+            <div id="tokenSummaryNotice" style="margin-top: 10px; font-size: 12px;"></div>
+          </div>
+        </div>
+
+        <!-- DAFTAR AKUN & PENGATURAN LAIN -->
+        <div>
+          <!-- DAFTAR AKUN TERSIMPAN -->
+          <div class="card">
+            <div class="card-title">
+              <span>Profil Akun Tersimpan</span>
+              <button class="btn btn-sm btn-ghost" id="btnRefreshAccounts">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                  <path d="M21 3v5h-5" />
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                  <path d="M8 16H3v5" />
+                </svg>
+                <span>Segarkan</span>
+              </button>
+            </div>
+            <div id="accountsListContainer" style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="color: var(--text-muted); font-size: 13px;">Belum ada akun tersimpan.</div>
+            </div>
+          </div>
+
+          <!-- PENGATURAN 2CAPTCHA & ENGINE -->
+          <div class="card">
+            <div class="card-title">
+              <span>Konfigurasi 2Captcha & Worker</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">API Key 2Captcha (Untuk Auto-Solve Google CAPTCHA):</label>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <input type="text" id="settingCaptchaKey" class="input" placeholder="Masukkan API Key 2Captcha..."
+                  style="font-family: var(--font-mono); flex: 1;">
+                <button class="btn" id="btnCheck2CaptchaBal" type="button">Test API & Saldo</button>
+              </div>
+              <div id="settingCaptchaStatus" style="margin-top: 6px; font-size: 12px; display: none;"></div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+              <div>
+                <label class="form-label">Default Batch Size:</label>
+                <input type="number" id="settingBatchSize" class="input" value="10">
+              </div>
+              <div>
+                <label class="form-label">Default Index Delay (Detik):</label>
+                <input type="number" id="settingDelay" class="input" value="2.0" step="0.5">
+              </div>
+            </div>
+
+            <button class="btn btn-primary" id="btnSaveGeneralSettings">Simpan Pengaturan</button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODAL: SINGLE REDIRECT                     -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalSingleRedirect">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;">Pasang Single 301 Redirect</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Domain Asal (Source):</label>
+          <input type="text" id="singleSourceInput" class="input" placeholder="domainasal.com"
+            style="font-family: var(--font-mono);">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Target URL Pengalihan (Destination):</label>
+          <input type="text" id="singleTargetInput" class="input" placeholder="https://tujuandomain.com/landing"
+            style="font-family: var(--font-mono);">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cakupan Pengalihan:</label>
+          <select id="singleCoverageSelect" class="select">
+            <option value="both">Both Apex & WWW (domain.com & www.domain.com)</option>
+            <option value="apex">Apex Only (domain.com saja)</option>
+            <option value="subdomain">Subdomain (khusus subdomain)</option>
+          </select>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+          <input type="checkbox" id="singlePreservePathCheck">
+          <span>Teruskan Path URL (Preserve Path, cth: <code>/kontak</code> ikut dialihkan)</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Batal</button>
+        <button class="btn btn-primary" id="btnSubmitSingleRedirect">Terapkan Redirect 301</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: BULK REDIRECT                       -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalBulkRedirect">
+    <div class="modal-content" style="max-width: 700px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;">Pasang Bulk 301 Redirect</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+          Pilih domain yang dicentang di tabel atau masukkan daftar pengalihan massal di bawah:
+        </p>
+        <div class="form-group">
+          <label class="form-label">Target URL Global (Jika ingin semua domain ke 1 tujuan yang sama):</label>
+          <input type="text" id="bulkGlobalTargetInput" class="input" placeholder="https://tujuan-utama.com/"
+            style="font-family: var(--font-mono);">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Atau Tempel Baris Redirect (format:
+            <code>domainasal.com, https://tujuan.com</code>):</label>
+          <textarea id="bulkCustomItemsInput" class="textarea" rows="6"
+            placeholder="domain1.com, https://tujuan1.com&#10;domain2.com, https://tujuan2.com"></textarea>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 14px;">
+          <input type="checkbox" id="bulkPreservePathCheck">
+          <span>Preserve Path (Teruskan sub-path ke URL tujuan)</span>
+        </label>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Kebijakan Jika Ditemukan Rule Non-FlareSuite di Cloudflare:</label>
+          <select id="bulkForeignRulePolicySelect" class="select">
+            <option value="skip" selected>Aman (Default) — Tahan &amp; kumpulkan ke Tabel Review Konflik</option>
+            <option value="replace">Paksa Timpa — Hapus rule non-FlareSuite &amp; buat 301 FlareSuite baru</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Batal</button>
+        <button class="btn btn-primary" id="btnSubmitBulkRedirect">Mulai Bulk Redirect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: FOREIGN RULE CONFLICT REVIEW        -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalForeignRuleConflict">
+    <div class="modal-content" style="max-width: 860px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600; color: #f59e0b; display: flex; align-items: center; gap: 8px;">
+          <svg class="svg-icon" viewBox="0 0 24 24" style="color: #f59e0b;">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span id="foreignConflictTitle">Review Konflik Rule Non-FlareSuite</span>
+        </h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="foreignConflictBanner" style="margin-bottom: 14px; padding: 10px 14px; background: rgba(245, 124, 0, 0.12); border: 1px solid rgba(245, 124, 0, 0.35); border-radius: 8px; font-size: 12.5px; color: var(--text-primary); line-height: 1.5;">
+          Domain di bawah ini <strong>DITAHAN (belum diproses)</strong> karena sudah memiliki rule redirect di luar FlareSuite. Pilih domain yang ingin Anda hapus rule lamanya lalu buat rule 301 FlareSuite baru, atau abaikan untuk membiarkan rule lama tetap utuh.
+        </div>
+        <div style="max-height: 360px; overflow-y: auto; border: 1px solid var(--border-default); border-radius: 8px;">
+          <table class="data-table" style="margin: 0;">
+            <thead>
+              <tr>
+                <th style="width: 36px; text-align: center;">
+                  <input type="checkbox" id="foreignConflictSelectAll" checked>
+                </th>
+                <th>Domain</th>
+                <th>Rule Non-FlareSuite di Cloudflare</th>
+                <th>Target 301 Baru</th>
+              </tr>
+            </thead>
+            <tbody id="foreignConflictTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <button class="btn btn-sm" id="btnCopyForeignConflictDomains">Copy Daftar Domain</button>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn btn-ghost modal-close">Abaikan / Tutup</button>
+          <button class="btn" id="btnForeignConflictAppend" style="display: none;">Tambahkan Saja Tanpa Hapus</button>
+          <button class="btn btn-primary" id="btnForeignConflictReplace">Hapus Rule Asing &amp; Buat 301 Baru</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: VIEW RULESET                        -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalViewRuleset">
+    <div class="modal-content" style="max-width: 750px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;" id="viewRulesetTitle">Aturan Redirect Cloudflare</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body" id="viewRulesetBody">
+        Memuat aturan...
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: VIEW REDIRECT HOP CHAIN             -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalViewHopChain">
+    <div class="modal-content" style="max-width: 800px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;" id="viewHopChainTitle">Rantai Lengkap Redirect (Hop-by-Hop)</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body" id="viewHopChainBody">
+        Memuat detail rantai...
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: TARGET EXPLORER (REVERSE LOOKUP)    -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalTargetExplorer">
+    <div class="modal-content" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+          <svg class="svg-icon" viewBox="0 0 24 24" style="color: var(--brand);">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="6" />
+            <circle cx="12" cy="12" r="2" />
+          </svg>
+          <span>Direktori Domain Tujuan (Reverse Redirect)</span>
+        </h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px;">
+          Daftar seluruh domain/URL tujuan pengalihan yang terdeteksi, diurutkan dari yang paling banyak diarahkan.
+        </p>
+        <div style="position: relative; margin-bottom: 14px;">
+          <input type="text" id="targetExplorerSearchInput" class="input"
+            placeholder="Ketik untuk memfilter nama domain target..."
+            style="font-family: var(--font-mono); width: 100%;">
+        </div>
+        <div class="table-container" style="max-height: 380px; overflow-y: auto;">
+          <table class="data-table" style="font-size: 12.5px;">
+            <thead>
+              <tr>
+                <th style="width: 44px; text-align: center;">No.</th>
+                <th>Domain / URL Tujuan (Target)</th>
+                <th style="width: 140px; text-align: center;">Total Domain</th>
+                <th style="width: 100px; text-align: right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="targetExplorerTableBody">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: UNIVERSAL INPUT PROMPT              -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalUniversalInput">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;" id="inputModalTitle">Input</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" id="inputModalLabel" for="inputModalField">Masukkan nilai:</label>
+          <input type="text" id="inputModalField" class="input" placeholder="" autocomplete="off">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Batal</button>
+        <button class="btn btn-primary" id="btnSubmitUniversalInput">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: NAMESERVER PROFILES & AUTO DoH NS   -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalPortfolioNsProfiles">
+    <div class="modal-content" style="max-width: 860px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;">Nameserver Profiles (Alias CF) &amp; Auto Cek NS DoH</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
+          <div style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.5;">
+            Beri nama alias untuk tiap pasangan Nameserver (cth: <strong>CF GC ASLI</strong>, <strong>CF GC</strong>).<br>
+            Domain tanpa NS (seperti <strong>Namecheap</strong>): <strong id="pfMissingNsCount" style="color: #fbbf24;">0</strong> domain.
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span id="pfNsBackfillStatus" style="font-size: 12px; color: var(--text-muted);"></span>
+            <button class="btn btn-sm btn-primary" id="btnPfRunNsBackfill">Cek NS Kosong (Auto DoH)</button>
+          </div>
+        </div>
+        <div class="table-container" style="max-height: 380px;">
+          <table class="table" style="font-size: 12px;">
+            <thead>
+              <tr>
+                <th style="width: 240px;">Nama Alias CF</th>
+                <th>Pasangan Nameserver</th>
+                <th style="width: 110px; text-align: center;">Domain</th>
+                <th style="width: 90px; text-align: right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyPortfolioNsProfiles">
+              <tr>
+                <td colspan="4" style="text-align: center; padding: 24px; color: var(--text-muted);">Memuat profil Nameserver...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: KELOLA AKUN REGISTRAR               -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalPortfolioAccounts">
+    <div class="modal-content" style="max-width: 820px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;">Kelola Akun & API Registrar</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+        <!-- REGISTRAR HEALTH SUMMARY -->
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;">
+          <div style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
+            <div style="font-size: 11px; color: var(--text-muted);">Terhubung (Connected)</div>
+            <div style="font-size: 18px; font-weight: 700; color: #34d399;" id="pfHealthConnected">0</div>
+          </div>
+          <div style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
+            <div style="font-size: 11px; color: var(--text-muted);">Gagal (Failed)</div>
+            <div style="font-size: 18px; font-weight: 700; color: #f87171;" id="pfHealthFailed">0</div>
+          </div>
+          <div style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
+            <div style="font-size: 11px; color: var(--text-muted);">Belum Dicek</div>
+            <div style="font-size: 18px; font-weight: 700; color: var(--text-secondary);" id="pfHealthUnknown">0</div>
+          </div>
+        </div>
+
+        <!-- SAVED ACCOUNTS TABLE -->
+        <div style="margin-bottom: 20px;">
+          <h4 style="font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text-primary);">Daftar Akun
+            Terhubung</h4>
+          <div class="table-container" style="max-height: 240px;">
+            <table class="table" style="font-size: 12px;">
+              <thead>
+                <tr>
+                  <th>Registrar</th>
+                  <th>Label Akun</th>
+                  <th>Status</th>
+                  <th>Total Domain</th>
+                  <th>Terakhir Sync</th>
+                  <th style="text-align: right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyPortfolioAccountsList">
+                <tr>
+                  <td colspan="6" style="text-align:center; color: var(--text-muted);">Belum ada akun registrar
+                    tersimpan.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- FORM ADD/EDIT ACCOUNT -->
+        <div
+          style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-default); border-radius: 8px; padding: 16px;">
+          <h4 style="font-size: 13px; font-weight: 600; margin-bottom: 12px;" id="portfolioAccountFormTitle">Hubungkan
+            Akun Registrar Baru</h4>
+          <input type="hidden" id="accFormId" value="">
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div class="form-group">
+              <label class="form-label">Pilih Registrar:</label>
+              <select id="accFormRegistrarCode" class="select">
+                <option value="godaddy">GoDaddy (REST API)</option>
+                <option value="spaceship">Spaceship (REST API)</option>
+                <option value="namecheap">Namecheap (XML API)</option>
+                <option value="dynadot">Dynadot (RESTful v1)</option>
+                <option value="domainesia">Domainesia (API)</option>
+                <option value="namebright">NameBright (OAuth2)</option>
+                <option value="gname">Gname (Signature API)</option>
+                <option value="manual">Manual / Input Sendiri</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Label Akun (cth: "GoDaddy Akun 1"):</label>
+              <input type="text" id="accFormLabel" class="input" placeholder="Nama pengenal akun...">
+            </div>
+          </div>
+
+          <!-- CREDENTIAL FIELDS (DYNAMIC PER REGISTRAR) -->
+          <div id="accFormCredentialFields">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+              <div class="form-group">
+                <label class="form-label" id="lblAccApiKey">API Key / Client ID / AppID:</label>
+                <input type="password" id="accFormApiKey" class="input" placeholder="Masukkan API Key...">
+              </div>
+              <div class="form-group">
+                <label class="form-label" id="lblAccApiSecret">API Secret / AppSecret:</label>
+                <input type="password" id="accFormApiSecret" class="input" placeholder="Masukkan API Secret...">
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+              <div class="form-group" id="groupAccUsername">
+                <label class="form-label" id="lblAccUsername">Username Registrar (Opsional / Namecheap /
+                  Namebright):</label>
+                <input type="text" id="accFormUsername" class="input" placeholder="Username akun registrar...">
+              </div>
+              <div class="form-group" id="groupAccExtra">
+                <label class="form-label" id="lblAccExtra">Parameter Tambahan / IP Whitelist (JSON / IP):</label>
+                <input type="text" id="accFormExtra" class="input"
+                  placeholder='{"client_ip": "1.2.3.4"} atau {"base": "https://api..."}'>
+              </div>
+            </div>
+          </div>
+
+          <div id="accTestResultAlert"
+            style="display:none; font-size: 12px; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px;"></div>
+
+          <div style="display: flex; gap: 8px; justify-content: flex-end;">
+            <button class="btn btn-sm" id="btnTestRegistrarConnection">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span>Tes Koneksi API</span>
+            </button>
+            <button class="btn btn-sm btn-primary" id="btnSaveRegistrarAccount">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+              <span>Simpan Akun</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: TAMBAH / IMPORT DOMAIN              -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalPortfolioImport">
+    <div class="modal-content" style="max-width: 680px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;">Tambah / Import Domain Portofolio</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div class="form-group">
+            <label class="form-label">Registrar:</label>
+            <select id="importRegistrarSelect" class="select">
+              <option value="gname">Gname (Manual File Excel / CSV)</option>
+              <option value="manual">Manual / Lainnya</option>
+              <option value="godaddy">GoDaddy</option>
+              <option value="spaceship">Spaceship</option>
+              <option value="namecheap">Namecheap</option>
+              <option value="dynadot">Dynadot</option>
+              <option value="domainesia">Domainesia</option>
+              <option value="namebright">NameBright</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Akun Terkait (Opsional):</label>
+            <select id="importAccountSelect" class="select">
+              <option value="">-- Tanpa Akun Tertentu --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- MODE SWITCH TABS -->
+        <div
+          style="display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--border-default); padding-bottom: 8px;">
+          <button type="button" class="btn btn-sm btn-primary" id="btnImportTabExcel" style="font-size: 12px;">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" x2="12" y1="3" y2="15" />
+            </svg>
+            <span>Upload File Excel / CSV</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btnImportTabText" style="font-size: 12px;">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            <span>Tempel Teks Manual</span>
+          </button>
+        </div>
+
+        <!-- SECTION 1: EXCEL / CSV DRAG & DROP -->
+        <div id="sectionImportExcel">
+          <input type="file" id="importExcelFileInput" accept=".xlsx,.xls,.csv" style="display: none;">
+          <div id="importExcelDropzone"
+            style="border: 2px dashed var(--border-default); border-radius: 8px; padding: 26px 16px; text-align: center; background: rgba(255,255,255,0.01); cursor: pointer; transition: all 0.2s ease;">
+            <svg class="svg-icon" style="width: 32px; height: 32px; margin: 0 auto 10px; color: #fbbf24;"
+              viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" x2="12" y1="3" y2="15" />
+            </svg>
+            <div style="font-weight: 600; font-size: 13px; color: var(--text-primary); margin-bottom: 4px;"
+              id="excelDropzoneTitle">
+              Klik atau Seret File Excel / CSV ke sini
+            </div>
+            <div style="font-size: 11px; color: var(--text-muted);" id="excelDropzoneSubtitle">
+              Mendukung format .xlsx, .xls, .csv dari export Gname (English / 中文) dan registrar lainnya
+            </div>
+          </div>
+          <div id="selectedFileInfoBox"
+            style="display: none; margin-top: 10px; padding: 10px 14px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 6px; font-size: 12px; color: #93c5fd; display: flex; justify-content: space-between; align-items: center;">
+            <span id="selectedFileNameLabel">File: -</span>
+            <button class="btn btn-sm btn-ghost" id="btnClearSelectedFile"
+              style="padding: 2px 8px; font-size: 11px; color: #f87171;">Batal</button>
+          </div>
+        </div>
+
+        <!-- SECTION 2: RAW TEXTAREA (HIDDEN INITIALLY OR SWITCHABLE) -->
+        <div id="sectionImportText" style="display: none;">
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label class="form-label">Daftar Domain (1 baris per domain):</label>
+            <textarea id="importDomainTextarea" class="textarea" rows="7"
+              placeholder="contohdomain1.com&#10;https://contohdomain2.net/subpath&#10;domain3.org"
+              style="font-family: var(--font-mono);"></textarea>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; margin-bottom: 12px;">
+          <div class="form-group">
+            <label class="form-label">Tags (pisahkan koma):</label>
+            <input type="text" id="importTagsInput" class="input" placeholder="pbn, tier1, toko-online">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Catatan Tambahan:</label>
+            <input type="text" id="importNotesInput" class="input" placeholder="Beli lelang, batch Nov 2026">
+          </div>
+        </div>
+
+        <div id="importResultAlert"
+          style="display:none; font-size: 12px; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Batal</button>
+        <button class="btn btn-primary" id="btnSubmitPortfolioImport">Mulai Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: CEK MISSING DOMAIN (BULK SEARCH)    -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalPortfolioBulkSearch">
+    <div class="modal-content" style="max-width: 850px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;">Deteksi Domain Hilang / Missing Finder</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+          Bandingkan daftar domain lelang, scraping, atau list eksternal dengan inventaris portofolio.
+          Sistem akan memisahkan domain yang <strong>sudah terdaftar (Found)</strong> dan domain yang <strong>belum
+            terdaftar / hilang (Missing)</strong>.
+        </p>
+
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label">Tempel Daftar Domain yang Ingin Dicek:</label>
+          <textarea id="bulkSearchTextarea" class="textarea" rows="6"
+            placeholder="domain1.com&#10;domain2.com&#10;domain3.com" style="font-family: var(--font-mono);"></textarea>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <button class="btn btn-primary" id="btnRunBulkSearchMissing">
+            <svg class="svg-icon" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <span>Cek Terhadap Portofolio</span>
+          </button>
+          <button class="btn btn-ghost" id="btnClearBulkSearch">Bersihkan</button>
+        </div>
+
+        <!-- SEARCH RESULTS SECTION -->
+        <div id="bulkSearchResultsBox" style="display: none;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+            <!-- FOUND BOX -->
+            <div
+              style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-weight: 600; font-size: 12px; color: #34d399;">
+                  Ditemukan di Portofolio (<span id="foundDomainsCount">0</span>)
+                </span>
+                <button class="btn btn-sm btn-ghost" id="btnCopyFoundDomains">Salin</button>
+              </div>
+              <textarea id="foundDomainsText" class="textarea" rows="6" readonly
+                style="font-family: var(--font-mono); font-size: 11px; background: rgba(0,0,0,0.2);"></textarea>
+            </div>
+
+            <!-- MISSING BOX -->
+            <div
+              style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.22); border-radius: 8px; padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-weight: 600; font-size: 12px; color: #f87171;">
+                  Belum Terdaftar / Hilang (<span id="missingDomainsCount">0</span>)
+                </span>
+                <div style="display: flex; gap: 4px;">
+                  <button class="btn btn-sm btn-ghost" id="btnCopyMissingDomains">Salin</button>
+                  <button class="btn btn-sm btn-primary" id="btnAddMissingToPortfolio">Masukkan</button>
+                </div>
+              </div>
+              <textarea id="missingDomainsText" class="textarea" rows="6" readonly
+                style="font-family: var(--font-mono); font-size: 11px; background: rgba(0,0,0,0.2);"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: LIVE SINKRONISASI PROGRESS          -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalPortfolioSyncProgress">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;">Sinkronisasi API Registrar</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom: 12px;">
+          <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px;">
+            <span id="syncStatusAccountLabel" style="font-weight: 600;">Menyiapkan...</span>
+            <span id="syncStatusProgressPercent" style="font-family: var(--font-mono);">0%</span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="syncProgressBar"></div>
+          </div>
+        </div>
+
+        <div
+          style="background: #000; border: 1px solid var(--border-default); border-radius: 6px; padding: 10px; font-family: var(--font-mono); font-size: 11px; max-height: 220px; overflow-y: auto; color: var(--text-secondary);"
+          id="syncConsoleLog">
+          <div>[INFO] Menunggu respon background thread...</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close" id="btnCloseSyncProgress">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: EDIT DOMAIN DETAILS (NOTES/TAGS)    -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalPortfolioEditDomain">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 style="font-size: 15px; font-weight: 600;">Edit Catatan & Tag Domain</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editDomainId">
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label class="form-label">Domain:</label>
+          <input type="text" id="editDomainName" class="input" readonly
+            style="font-family: var(--font-mono); opacity: 0.8;">
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label class="form-label">Tags (pisahkan koma):</label>
+          <input type="text" id="editDomainTags" class="input" placeholder="pbn, tier1, moneysite">
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label class="form-label">Catatan Pribadi:</label>
+          <textarea id="editDomainNotes" class="textarea" rows="4"
+            placeholder="Keterangan mengenai domain ini..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost modal-close">Batal</button>
+        <button class="btn btn-primary" id="btnSaveDomainDetails">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- UNIVERSAL SAFETY CONFIRMATION DIALOG       -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalConfirmAction">
+    <div class="modal-content" style="max-width: 560px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-default);">
+        <h3 style="font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px;"
+          id="confirmModalTitle">
+          <svg class="svg-icon" id="confirmModalIcon" viewBox="0 0 24 24" style="color: var(--brand);">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" x2="12" y1="9" y2="13" />
+            <line x1="12" x2="12.01" y1="17" y2="17" />
+          </svg>
+          <span id="confirmModalTitleText">Konfirmasi Tindakan</span>
+        </h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 18px;">
+        <div id="confirmModalSummary"
+          style="font-size: 13px; color: var(--text-primary); margin-bottom: 12px; line-height: 1.5;"></div>
+
+        <div id="confirmModalDetailsBox"
+          style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; max-height: 160px; overflow-y: auto; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); display: none;">
+        </div>
+
+        <div id="confirmModalWarningBox"
+          style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.22); border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #f87171; display: flex; align-items: flex-start; gap: 8px;">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 2px;">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" />
+          </svg>
+          <span id="confirmModalWarningText">Tindakan ini akan langsung dieksekusi ke server Cloudflare. Pastikan
+            konfigurasi Anda sudah benar sebelum melanjutkan.</span>
+        </div>
+      </div>
+      <div class="modal-footer"
+        style="border-top: 1px solid var(--border-default); justify-content: flex-end; gap: 10px;">
+        <button class="btn btn-ghost modal-close" id="btnCancelConfirmAction">Batal</button>
+        <button class="btn btn-danger" id="btnExecuteConfirmAction">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIVERSAL TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="js/main.js"></script>
+</body>
+
+</html>

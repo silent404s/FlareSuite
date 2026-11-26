@@ -1,0 +1,1679 @@
+"""FlareSuite Unified Local Web Server.
+Bridges Browser UI with FlareRedirect, FlarePilot, and IndexRadar engines.
+High-performance, multithreaded, zero-external-server local HTTP daemon.
+"""
+
+import os
+import sys
+import json
+import time
+import uuid
+import posixpath
+import threading
+from pathlib import Path
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs, unquote
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import webbrowser
+from typing import Dict, Any, List, Optional
+
+# Ensure project root is in sys.path
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from src import config_manager
+from src.security.session import active_session
+from src.security.validation import (
+    check_live_redirect,
+    validate_destination_url,
+    normalize_hostname,
+    clean_domain_input,
+)
+from src.cloudflare.zones import (
+    fetch_all_zones,
+    _fetch_zones_for_single_account,
+    find_zone_across_accounts,
+    get_zone_attr,
+    add_zone,
+    ZoneItem,
+)
+from src.cloudflare.redirects import (
+    create_redirect_rule,
+    get_zone_redirect_ruleset,
+    delete_matching_redirects_for_domain,
+    delete_redirect_rule,
+    ForeignRuleConflictError,
+)
+from src.cloudflare.dns import (
+    point_domain_ip,
+    get_dns_records,
+    upsert_dns_record,
+)
+from src.cloudflare.settings import (
+    set_ssl_mode,
+    set_always_use_https,
+)
+from src.cloudflare.validator import test_custom_token
+from src.indexradar.captcha_service import get_2captcha_balance, check_2captcha_key
+from src.indexradar.checker_engine import index_radar_supervisor, clean_domain
+from src.security.redirect_checker import trace_redirect, bulk_redirect_checker
+from src.portfolio import db as portfolio_db
+from src.portfolio.sync_service import sync_service
+from src.portfolio.excel_importer import import_excel_or_csv_file
+
+# Background tasks registry
+TASKS: Dict[str, Dict[str, Any]] = {}
+TASKS_LOCK = threading.Lock()
+MAX_TASKS_CAPACITY = 16
+
+
+def register_background_task(task_id: str, task_dict: Dict[str, Any]) -> None:
+    with TASKS_LOCK:
+        completed = [k for k, v in TASKS.items() if v.get("status") in ("completed", "error", "cancelled")]
+        while len(TASKS) >= MAX_TASKS_CAPACITY and completed:
+            TASKS.pop(completed.pop(0), None)
+        TASKS[task_id] = task_dict
+
+
+def init_session_from_config():
+    """Initializes in-memory session from config.json profiles."""
+    cfg = config_manager.load_config()
+    profiles = cfg.get("api_profiles", {})
+    curr = cfg.get("current_profile", "")
+
+    active_session.clear_all()
+    for name, p_data in profiles.items():
+        auth_method = p_data.get("auth_method", "token")
+        token = p_data.get("api_token", "")
+        global_key = p_data.get("global_api_key", "")
+        email = p_data.get("email", "")
+
+        active_session.add_account(
+            account_id=name,
+            label=name,
+            token=token if auth_method == "token" else "",
+            auth_method=auth_method,
+            global_api_key=global_key if auth_method == "key" else "",
+            email=email if auth_method == "key" else "",
+        )
+
+    if curr and active_session.get_account(curr):
+        active_session.set_active_account(curr)
+    elif active_session.get_all_accounts():
+        active_session.set_active_account(active_session.get_all_accounts()[0].account_id)
+
+
+def _execute_single_redirect_item(
+    item: Dict[str, Any],
+    preserve_path: bool,
+    cached_zones: list,
+    foreign_rule_policy: str = "skip",
+) -> Dict[str, Any]:
+    zid = item.get("zone_id")
+    source = (item.get("source") or "").strip()
+    dest = (item.get("target") or "").strip()
+    acc_id = item.get("account_id")
+
+    if (not zid or not acc_id) and source:
+        found_acc, _, found_z, _ = find_zone_across_accounts(source, cached_zones=cached_zones)
+        if found_z:
+            zid = zid or get_zone_attr(found_z, "id")
+            acc_id = acc_id or found_acc
+
+    if acc_id and not active_session.get_account(acc_id) and zid:
+        acc_id = active_session.find_account_id_for_zone(zid) or acc_id
+
+    norm_source = normalize_hostname(source) if source else ""
+    matching_zone = next((z for z in cached_zones if get_zone_attr(z, "id") == zid), None)
+    zone_name = (get_zone_attr(matching_zone, "name") if matching_zone else "").lower()
+    is_subdomain = bool(zone_name and norm_source and norm_source != zone_name and norm_source != f"www.{zone_name}")
+    coverage = "apex" if is_subdomain else "both"
+
+    norm_dest, _ = validate_destination_url(dest, source_host=source)
+    create_redirect_rule(
+        zone_id=zid,
+        source_hostname=source,
+        destination_url=norm_dest,
+        coverage=coverage,
+        status_code=301,
+        preserve_path=preserve_path,
+        account_id=acc_id,
+        clean_conflicts=True,
+        description="FlareSuite",
+        foreign_rule_policy=foreign_rule_policy,
+    )
+    return {
+        "zone_id": zid,
+        "source": source,
+        "target": norm_dest,
+        "is_subdomain": is_subdomain,
+        "zone_name": zone_name,
+    }
+
+
+def _persist_bulk_redirect_cache(applied_items: list) -> None:
+    if not applied_items:
+        return
+    cache = config_manager.load_cached_domains()
+    zones = cache.get("zones", [])
+    targets = cache.get("targets", {})
+    checks_update = {}
+
+    for entry in applied_items:
+        zid = entry.get("zone_id")
+        s = entry.get("source")
+        norm_target = entry.get("target")
+        is_sub = entry.get("is_subdomain", False)
+        z_name = entry.get("zone_name", "")
+
+        if zid and norm_target and not is_sub:
+            targets[zid] = norm_target
+
+        if s and norm_target:
+            checks_update[s.lower()] = {
+                "domain": s,
+                "target_url": norm_target,
+                "status_code": 301,
+                "hops": 1,
+                "has_redirect": True,
+                "is_multiple": False,
+                "chain": [norm_target],
+                "bypassed_nawala": False,
+            }
+            if z_name and z_name.lower() != s.lower():
+                checks_update[z_name.lower()] = {
+                    "domain": z_name,
+                    "target_url": norm_target,
+                    "status_code": 301,
+                    "hops": 1,
+                    "has_redirect": True,
+                    "is_multiple": False,
+                    "chain": [norm_target],
+                    "bypassed_nawala": False,
+                }
+
+    config_manager.save_cached_domains(zones, targets=targets, redirect_checks=checks_update)
+
+
+MAX_JSON_BODY_BYTES = 15 * 1024 * 1024  # 15 MB max request body
+ALLOWED_STATIC_EXTS = {".html", ".css", ".js", ".ico", ".png", ".svg"}
+
+
+def _safe_int(val: Any, default: int, min_val: Optional[int] = None, max_val: Optional[int] = None) -> int:
+    try:
+        num = int(val)
+    except (TypeError, ValueError):
+        return default
+    if min_val is not None:
+        num = max(min_val, num)
+    if max_val is not None:
+        num = min(max_val, num)
+    return num
+
+
+def _csv_safe(val: Any) -> str:
+    """Neutralizes CSV formula injection (=, +, -, @, tab, CR) for safe spreadsheet export."""
+    s = "" if val is None else str(val)
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
+def _fmt_date_ddmmyyyy(val: Any) -> str:
+    """Formats ISO YYYY-MM-DD (or datetime) string into dd/mm/yyyy for user-facing output."""
+    if not val:
+        return ""
+    s = str(val).strip()
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        return f"{s[8:10]}/{s[5:7]}/{s[0:4]}"
+    return s
+
+
+def _safe_float(val: Any, default: float, min_val: Optional[float] = None, max_val: Optional[float] = None) -> float:
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return default
+    if min_val is not None:
+        num = max(min_val, num)
+    if max_val is not None:
+        num = min(max_val, num)
+    return num
+
+
+class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
+    """Unified HTTP request handler for FlareSuite Web Dashboard."""
+
+    def __init__(self, *args, **kwargs):
+        web_dir = Path(__file__).resolve().parent
+        super().__init__(*args, directory=str(web_dir), **kwargs)
+
+    def _is_allowed_origin(self) -> bool:
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            return True
+        try:
+            parsed = urlparse(origin)
+            return parsed.scheme in ("http", "https") and parsed.hostname in ("localhost", "127.0.0.1")
+        except Exception:
+            return False
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        super().end_headers()
+
+    def list_directory(self, path):
+        self._send_error(403, "Directory listing dinonaktifkan")
+        return None
+
+    def _send_json(self, status: int, data: Any):
+        payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and self._is_allowed_origin():
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _send_error(self, status: int, message: str):
+        self._send_json(status, {"error": message})
+
+    def _read_json(self) -> Dict[str, Any]:
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+            if content_length <= 0 or content_length > MAX_JSON_BODY_BYTES:
+                return {}
+            raw = self.rfile.read(content_length).decode("utf-8")
+            parsed = json.loads(raw)
+            return parsed if isinstance(parsed, dict) else {}
+        except Exception:
+            return {}
+
+    def do_OPTIONS(self):
+        if not self._is_allowed_origin():
+            self._send_error(403, "Origin tidak diizinkan")
+            return
+        self.send_response(200)
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
+
+        # Static File Serving (Path Traversal & Directory Listing Protected)
+        norm_path = posixpath.normpath(unquote(path))
+        if norm_path in ("/", "/index.html"):
+            self.path = "/index.html"
+            return super().do_GET()
+        if norm_path.startswith(("/css/", "/js/")) or norm_path == "/favicon.ico":
+            web_root = Path(__file__).resolve().parent
+            candidate = (web_root / norm_path.lstrip("/")).resolve()
+            try:
+                candidate.relative_to(web_root)
+                is_contained = True
+            except ValueError:
+                is_contained = False
+            if is_contained and candidate.is_file() and candidate.suffix.lower() in ALLOWED_STATIC_EXTS:
+                self.path = norm_path
+                return super().do_GET()
+            self._send_error(404, "File statis tidak ditemukan")
+            return
+
+        # REST API Routes
+        if path == "/api/status":
+            cfg = config_manager.load_config()
+            cache = config_manager.load_cached_domains()
+            zones = cache.get("zones", [])
+            active_acc = active_session.get_active_account()
+            self._send_json(200, {
+                "app": "FlareSuite",
+                "version": "2.0.0",
+                "current_profile": active_acc.label if active_acc else "",
+                "total_profiles": len(active_session.get_all_accounts()),
+                "total_cached_domains": len(zones),
+                "cache_updated_at": cache.get("updated_at", 0),
+                "captcha_configured": bool(cfg.get("captcha_api_key")),
+            })
+
+        elif path == "/api/accounts":
+            cfg = config_manager.load_config()
+            profiles = cfg.get("api_profiles", {})
+            curr = cfg.get("current_profile", "")
+            accounts_list = []
+            for name, data in profiles.items():
+                accounts_list.append({
+                    "id": name,
+                    "label": name,
+                    "auth_method": data.get("auth_method", "token"),
+                    "email": data.get("email", ""),
+                    "is_active": (name == curr),
+                    "has_token": bool(data.get("api_token") or data.get("global_api_key")),
+                })
+            self._send_json(200, {
+                "accounts": accounts_list,
+                "current_profile": curr,
+                "settings": {
+                    "captcha_api_key": "",
+                    "captcha_configured": bool(cfg.get("captcha_api_key")),
+                    "use_captcha": cfg.get("use_captcha", True),
+                    "threads": cfg.get("threads", 2),
+                    "delay": cfg.get("delay", 2.0),
+                    "batch_size": cfg.get("batch_size", 10),
+                    "theme": cfg.get("theme", "dark"),
+                }
+            })
+
+        elif path == "/api/domains":
+            cache = config_manager.load_cached_domains()
+            self._send_json(200, cache)
+
+        elif path == "/api/redirect/zone-rules":
+            zone_id = qs.get("zone_id", [""])[0]
+            if not zone_id:
+                self._send_error(400, "Parameter zone_id wajib diisi")
+                return
+            try:
+                ruleset_id, rules = get_zone_redirect_ruleset(zone_id)
+                self._send_json(200, {"ruleset_id": ruleset_id, "rules": [r.to_dict() for r in rules]})
+            except Exception as e:
+                self._send_error(500, str(e))
+
+        elif path == "/api/redirect/bulk/status":
+            tid = qs.get("task_id", [""])[0]
+            with TASKS_LOCK:
+                task = TASKS.get(tid)
+                if not task and not tid:
+                    for t in reversed(list(TASKS.values())):
+                        if (t.get("mode") == "bulk_redirect" or t.get("type") == "bulk_redirect") and t.get("status") in ("running", "completed"):
+                            task = t
+                            break
+            if not task:
+                self._send_error(404, "Task tidak ditemukan")
+                return
+            self._send_json(200, task)
+
+        elif path == "/api/redirect/check-live/status":
+            tid = qs.get("task_id", [""])[0]
+            with TASKS_LOCK:
+                task = TASKS.get(tid)
+                if not task and not tid:
+                    for t in reversed(list(TASKS.values())):
+                        if (t.get("mode") == "live_check" or t.get("type") == "live_check") and t.get("status") in ("running", "completed"):
+                            task = t
+                            break
+            if not task:
+                self._send_error(404, "Task tidak ditemukan")
+                return
+            self._send_json(200, task)
+
+        elif path == "/api/redirect/delete-bulk/status":
+            tid = qs.get("task_id", [""])[0]
+            with TASKS_LOCK:
+                task = TASKS.get(tid)
+                if not task and not tid:
+                    for t in reversed(list(TASKS.values())):
+                        if (t.get("mode") == "delete_bulk" or t.get("type") == "delete_bulk") and t.get("status") in ("running", "completed"):
+                            task = t
+                            break
+            if not task:
+                self._send_error(404, "Task tidak ditemukan")
+                return
+            self._send_json(200, task)
+
+        elif path == "/api/pilot/task/status":
+            tid = qs.get("task_id", [""])[0]
+            with TASKS_LOCK:
+                task = TASKS.get(tid)
+                if not task and not tid:
+                    for t in reversed(list(TASKS.values())):
+                        if (
+                            t.get("mode") in ("add_zones", "point_ip", "set_ssl", "nameservers", "add_zone", "upsert_dns")
+                            or str(t.get("type", "")).startswith("pilot_")
+                        ) and t.get("status") in ("running", "completed"):
+                            task = t
+                            break
+            if not task:
+                self._send_error(404, "Task pilot tidak ditemukan")
+                return
+            self._send_json(200, task)
+
+        elif path == "/api/indexradar/status":
+            st = index_radar_supervisor.get_status()
+            self._send_json(200, st)
+
+        elif path == "/api/indexradar/balance":
+            req_key = qs.get("key", [""])[0].strip()
+            if not req_key:
+                cfg = config_manager.load_config()
+                req_key = cfg.get("captcha_api_key", "").strip()
+            if not req_key:
+                self._send_json(200, {
+                    "valid": False,
+                    "configured": False,
+                    "balance": None,
+                    "message": "API Key 2Captcha belum diisi",
+                    "error": "API Key 2Captcha belum diisi"
+                })
+            else:
+                rep = check_2captcha_key(req_key)
+                self._send_json(200, {
+                    "valid": rep.get("valid", False),
+                    "configured": True,
+                    "balance": rep.get("balance"),
+                    "message": rep.get("message"),
+                    "error": rep.get("error"),
+                    "code": rep.get("code")
+                })
+
+        elif path == "/api/indexradar/export":
+            st = index_radar_supervisor.get_status()
+            res_items = st.get("results", [])
+            import io, csv
+            output = io.StringIO()
+            writer = csv.writer(output)
+            writer.writerow(["No", "Domain", "Status", "Total Pages", "Details", "Timestamp"])
+            for idx, itm in enumerate(res_items, 1):
+                writer.writerow([
+                    idx,
+                    _csv_safe(itm.get("domain", "")),
+                    _csv_safe(itm.get("status", "")),
+                    _csv_safe(itm.get("pages", "")),
+                    _csv_safe(itm.get("details", "")),
+                    _csv_safe(itm.get("timestamp", "")),
+                ])
+            payload = output.getvalue().encode("utf-8-sig")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="indexradar_results.csv"')
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        # REDIRECT CHECKER GET ROUTES
+        elif path == "/api/checker/bulk/status":
+            self._send_json(200, bulk_redirect_checker.get_status())
+
+        elif path == "/api/checker/export":
+            payload = bulk_redirect_checker.export_csv().encode("utf-8-sig")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="redirect_check_results.csv"')
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        # DOMAIN PORTFOLIO GET ROUTES
+        elif path == "/api/portfolio/stats":
+            stats = portfolio_db.get_dashboard_stats()
+            self._send_json(200, stats)
+
+        elif path == "/api/portfolio/domains":
+            f_type = qs.get("filter", ["all"])[0]
+            reg = qs.get("registrar", [""])[0]
+            acc_id_str = qs.get("account_id", [""])[0]
+            acc_id = int(acc_id_str) if acc_id_str.isdigit() else None
+            ns_fp = qs.get("ns", [""])[0]
+            search = qs.get("search", [""])[0]
+            limit = _safe_int(qs.get("limit", [100])[0], 100, min_val=1, max_val=1000)
+            offset = _safe_int(qs.get("offset", [0])[0], 0, min_val=0)
+
+            items, total_filtered = portfolio_db.list_domains(
+                filter_type=f_type,
+                search=search,
+                registrar_code=reg,
+                account_id=acc_id,
+                ns_fingerprint=ns_fp,
+                limit=limit,
+                offset=offset
+            )
+            self._send_json(200, {"domains": items, "total_filtered": total_filtered})
+
+        elif path == "/api/portfolio/accounts":
+            accounts = portfolio_db.list_accounts_public()
+            self._send_json(200, {"accounts": accounts})
+
+        elif path == "/api/portfolio/ns-profiles":
+            profiles = portfolio_db.list_ns_profiles()
+            self._send_json(200, {"profiles": profiles})
+
+        elif path == "/api/portfolio/ns-backfill/status":
+            self._send_json(200, sync_service.get_ns_backfill_status())
+
+        elif path == "/api/portfolio/sync/status":
+            self._send_json(200, sync_service.get_status())
+
+        elif path == "/api/portfolio/export":
+            import io, csv
+            f_type = qs.get("filter", ["all"])[0]
+            reg = qs.get("registrar", [""])[0]
+            items, _ = portfolio_db.list_domains(filter_type=f_type, registrar_code=reg, limit=100000, offset=0)
+            output = io.StringIO()
+            writer = csv.writer(output)
+            writer.writerow([
+                "Domain", "Registrar", "Label Akun", "Status", "Tanggal Daftar",
+                "Tanggal Expired", "Sisa Hari", "Auto Renew", "Drop (Won't Renew)",
+                "Favorit", "Nameservers", "Catatan", "Tags"
+            ])
+            for d in items:
+                ns_str = "; ".join(d.get("nameservers") or [])
+                writer.writerow([
+                    _csv_safe(d.get("domain", "")),
+                    _csv_safe(d.get("registrar_code", "")),
+                    _csv_safe(d.get("account_label", "")),
+                    _csv_safe(d.get("status", "")),
+                    _csv_safe(_fmt_date_ddmmyyyy(d.get("created_date", ""))),
+                    _csv_safe(_fmt_date_ddmmyyyy(d.get("expiry_date", ""))),
+                    d.get("days_left", ""),
+                    1 if d.get("auto_renew") else 0,
+                    1 if d.get("wont_renew") else 0,
+                    1 if d.get("is_favorite") else 0,
+                    _csv_safe(ns_str),
+                    _csv_safe(d.get("notes", "")),
+                    _csv_safe(d.get("tags", "")),
+                ])
+            csv_payload = output.getvalue().encode("utf-8-sig")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="domain_portfolio.csv"')
+            self.send_header("Content-Length", str(len(csv_payload)))
+            self.end_headers()
+            self.wfile.write(csv_payload)
+
+        else:
+            self._send_error(404, f"API endpoint '{path}' tidak ditemukan")
+
+    def do_POST(self):
+        if not self._is_allowed_origin():
+            self._send_error(403, "Origin tidak diizinkan")
+            return
+        parsed = urlparse(self.path)
+        path = parsed.path
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+            if content_length > MAX_JSON_BODY_BYTES:
+                self._send_error(413, "Ukuran payload melebihi batas maksimum (15 MB).")
+                return
+        except (TypeError, ValueError):
+            self._send_error(400, "Header Content-Length tidak valid.")
+            return
+        body = self._read_json()
+
+        # ACCOUNTS & PROFILES
+        if path == "/api/accounts/test-token":
+            token = body.get("token", "").strip()
+            if not token:
+                self._send_error(400, "Token tidak boleh kosong.")
+                return
+            report = test_custom_token(token)
+            self._send_json(200, report)
+
+        elif path == "/api/accounts/add":
+            try:
+                label = (body.get("label") or "").strip()
+                auth_method = body.get("auth_method", "token")
+                token = (body.get("token") or "").strip()
+                global_key = (body.get("global_api_key") or "").strip()
+                email = (body.get("email") or "").strip()
+
+                if not label:
+                    self._send_error(400, "Nama Profil akun wajib diisi")
+                    return
+
+                # Test credentials first
+                if auth_method == "token":
+                    if not token:
+                        self._send_error(400, "Cloudflare API Token wajib diisi")
+                        return
+                    t_rep = test_custom_token(token)
+                    if not t_rep.get("valid"):
+                        self._send_error(400, f"Token tidak valid: {t_rep.get('error')}")
+                        return
+                else:
+                    if not global_key or not email:
+                        self._send_error(400, "Email dan Global API Key wajib diisi")
+                        return
+
+                cfg = config_manager.load_config()
+                if "api_profiles" not in cfg:
+                    cfg["api_profiles"] = {}
+
+                cfg["api_profiles"][label] = {
+                    "auth_method": auth_method,
+                    "api_token": token if auth_method == "token" else "",
+                    "global_api_key": global_key if auth_method == "key" else "",
+                    "email": email if auth_method == "key" else "",
+                }
+                if not cfg.get("current_profile"):
+                    cfg["current_profile"] = label
+
+                config_manager.save_config(cfg)
+                init_session_from_config()
+                self._send_json(200, {"success": True, "message": f"Profil '{label}' berhasil disimpan."})
+            except Exception as e:
+                self._send_error(500, f"Gagal menyimpan akun: {str(e)}")
+
+        elif path == "/api/accounts/switch":
+            profile_name = body.get("profile_name", "").strip()
+            if not profile_name:
+                self._send_error(400, "Nama profile kosong")
+                return
+
+            cfg = config_manager.load_config()
+            if profile_name not in cfg.get("api_profiles", {}):
+                self._send_error(404, f"Profil '{profile_name}' tidak ditemukan")
+                return
+
+            cfg["current_profile"] = profile_name
+            config_manager.save_config(cfg)
+            active_session.set_active_account(profile_name)
+            self._send_json(200, {"success": True, "current_profile": profile_name})
+
+        elif path == "/api/accounts/delete":
+            profile_name = body.get("profile_name", "").strip()
+            if not profile_name:
+                self._send_error(400, "Nama profile kosong")
+                return
+
+            cfg = config_manager.load_config()
+            profs = cfg.get("api_profiles", {})
+            if profile_name in profs:
+                del profs[profile_name]
+                if cfg.get("current_profile") == profile_name:
+                    cfg["current_profile"] = next(iter(profs.keys())) if profs else ""
+                config_manager.save_config(cfg)
+                init_session_from_config()
+                self._send_json(200, {"success": True, "current_profile": cfg.get("current_profile", "")})
+            else:
+                self._send_error(404, "Profil tidak ditemukan")
+
+        elif path == "/api/settings/save":
+            cfg = config_manager.load_config()
+            if "captcha_api_key" in body:
+                new_cap = str(body["captcha_api_key"] or "").strip()
+                if new_cap:
+                    cfg["captcha_api_key"] = new_cap
+            if body.get("clear_captcha_key") is True:
+                cfg["captcha_api_key"] = ""
+            if "use_captcha" in body:
+                cfg["use_captcha"] = bool(body["use_captcha"])
+            if "threads" in body:
+                cfg["threads"] = _safe_int(body["threads"], cfg.get("threads", 2), min_val=1, max_val=6)
+            if "delay" in body:
+                cfg["delay"] = _safe_float(body["delay"], cfg.get("delay", 2.0), min_val=0.5, max_val=60.0)
+            if "batch_size" in body:
+                cfg["batch_size"] = _safe_int(body["batch_size"], cfg.get("batch_size", 10), min_val=1, max_val=500)
+            config_manager.save_config(cfg)
+            safe_settings = {
+                "captcha_configured": bool(cfg.get("captcha_api_key")),
+                "use_captcha": cfg.get("use_captcha", True),
+                "threads": cfg.get("threads", 2),
+                "delay": cfg.get("delay", 2.0),
+                "batch_size": cfg.get("batch_size", 10),
+                "theme": cfg.get("theme", "dark"),
+            }
+            self._send_json(200, {"success": True, "settings": safe_settings})
+
+        elif path == "/api/accounts/sync" or path == "/api/domains/refresh":
+            try:
+                accs = active_session.get_all_accounts()
+                if not accs:
+                    self._send_error(400, "Belum ada akun Cloudflare yang terhubung. Tambahkan akun di tab Akun & Pengaturan.")
+                    return
+
+                target_account = "all"
+                if body and isinstance(body, dict):
+                    target_account = body.get("account_id") or body.get("account") or "all"
+
+                raw_zones = fetch_all_zones(status_filter=None, account_id=target_account)
+                new_zones_list = [
+                    z.to_dict() if hasattr(z, "to_dict") else (dict(z) if isinstance(z, dict) else {"id": getattr(z, "id", ""), "name": getattr(z, "name", "")})
+                    for z in raw_zones
+                ]
+                existing_cache = config_manager.load_cached_domains()
+
+                target_obj = None
+                if target_account == "all":
+                    final_zones = new_zones_list
+                else:
+                    target_obj = next((a for a in accs if a.account_id == target_account or a.label.lower() == target_account.lower()), None)
+                    target_id = target_obj.account_id if target_obj else target_account
+                    target_label = target_obj.label if target_obj else target_account
+
+                    old_zones = existing_cache.get("zones", [])
+                    # Keep zones of other accounts, update only the target account's zones
+                    final_zones = [z for z in old_zones if z.get("account_id") != target_id and z.get("account_label") != target_label]
+                    final_zones.extend(new_zones_list)
+
+                config_manager.save_cached_domains(
+                    final_zones,
+                    targets=existing_cache.get("targets", {}),
+                    redirect_checks=existing_cache.get("redirect_checks", {}),
+                )
+                self._send_json(200, {
+                    "success": True,
+                    "target_account": target_account,
+                    "account_label": target_obj.label if (target_account != "all" and target_obj) else "Semua Akun (Global)",
+                    "total_zones": len(new_zones_list),
+                    "total_cached_zones": len(final_zones),
+                    "failed_accounts": [],
+                })
+            except Exception as e:
+                self._send_error(500, f"Gagal sinkronisasi zone: {str(e)}")
+
+        elif path == "/api/domains/clean-cache":
+            try:
+                cache = config_manager.load_cached_domains()
+                active_ids = {a.account_id for a in active_session.get_all_accounts()}
+                pruned_zones = [z for z in cache.get("zones", []) if z.get("account_id") in active_ids]
+                valid_zids = {z.get("id") for z in pruned_zones if z.get("id")}
+                valid_names = {z.get("name").lower() for z in pruned_zones if z.get("name")}
+
+                old_targets = cache.get("targets", {})
+                new_targets = {k: v for k, v in old_targets.items() if k in valid_zids or k.lower() in valid_names}
+
+                old_checks = cache.get("redirect_checks", {})
+                new_checks = {k: v for k, v in old_checks.items() if k.lower() in valid_names}
+
+                config_manager.save_cached_domains(pruned_zones, targets=new_targets, redirect_checks=new_checks, overwrite_maps=True)
+                self._send_json(200, {
+                    "success": True,
+                    "before": len(cache.get("zones", [])),
+                    "after": len(pruned_zones),
+                    "removed": len(cache.get("zones", [])) - len(pruned_zones),
+                })
+            except Exception as e:
+                self._send_error(500, str(e))
+
+        # FLAREREDIRECT MODULE ROUTES
+        elif path == "/api/redirect/single":
+            zone_id = body.get("zone_id", "").strip()
+            source = body.get("source", "").strip()
+            target = body.get("target", "").strip()
+            coverage = body.get("coverage", "both")
+            preserve = bool(body.get("preserve_path", False))
+            account_id = body.get("account_id")
+            foreign_policy = (body.get("foreign_rule_policy") or "skip").strip().lower()
+
+            if not zone_id or not source or not target:
+                self._send_error(400, "Zone ID, Source, dan Target URL wajib diisi")
+                return
+
+            try:
+                norm_target, _ = validate_destination_url(target, source_host=source)
+                res = create_redirect_rule(
+                    zone_id=zone_id,
+                    source_hostname=source,
+                    destination_url=norm_target,
+                    coverage=coverage,
+                    status_code=301,
+                    preserve_path=preserve,
+                    account_id=account_id,
+                    clean_conflicts=True,
+                    description="FlareSuite",
+                    foreign_rule_policy=foreign_policy,
+                )
+                _persist_bulk_redirect_cache([{
+                    "zone_id": zone_id,
+                    "source": source,
+                    "target": norm_target,
+                    "is_subdomain": coverage == "subdomain",
+                    "zone_name": source,
+                }])
+                self._send_json(200, {"success": True, "target": norm_target, "result": res})
+            except ForeignRuleConflictError as fce:
+                self._send_json(409, {
+                    "conflict": True,
+                    "code": "FOREIGN_RULE_CONFLICT",
+                    "error": str(fce),
+                    "domain": fce.domain,
+                    "zone_id": fce.zone_id,
+                    "account_id": fce.account_id,
+                    "target_url": fce.target_url,
+                    "foreign_rules": fce.foreign_rules,
+                })
+            except Exception as e:
+                self._send_error(500, str(e))
+
+        elif path == "/api/redirect/bulk/start":
+            items = body.get("items", [])
+            preserve_path = bool(body.get("preserve_path", False))
+            foreign_policy = (body.get("foreign_rule_policy") or "skip").strip().lower()
+            if foreign_policy not in ("skip", "replace", "append"):
+                foreign_policy = "skip"
+            if not items:
+                self._send_error(400, "Daftar item redirect kosong")
+                return
+
+            task_id = str(uuid.uuid4())
+            register_background_task(task_id, {
+                "task_id": task_id,
+                "type": "bulk_redirect",
+                "mode": "bulk_redirect",
+                "status": "running",
+                "current": 0,
+                "total": len(items),
+                "current_domain": items[0].get("source", ""),
+                "success": 0,
+                "failed": 0,
+                "skipped_foreign": 0,
+                "foreign_conflicts": [],
+                "preserve_path": preserve_path,
+                "errors": [],
+                "applied_items": [],
+                "cancelled": False,
+            })
+
+            def run_bulk(tid: str, items_list: list, preserve_p: bool, f_policy: str):
+                cached_zones = config_manager.load_cached_domains().get("zones", [])
+                pending_cache = []
+                try:
+                    for idx, item in enumerate(items_list, start=1):
+                        with TASKS_LOCK:
+                            if TASKS.get(tid, {}).get("cancelled"):
+                                break
+                            TASKS[tid]["current_domain"] = item.get("source", "")
+
+                        try:
+                            entry = _execute_single_redirect_item(
+                                item, preserve_p, cached_zones, foreign_rule_policy=f_policy
+                            )
+                            pending_cache.append(entry)
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["success"] += 1
+                                    TASKS[tid]["applied_items"].append(entry)
+                        except ForeignRuleConflictError as fce:
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["skipped_foreign"] += 1
+                                    TASKS[tid]["foreign_conflicts"].append({
+                                        "zone_id": fce.zone_id,
+                                        "account_id": fce.account_id,
+                                        "source": item.get("source") or fce.domain,
+                                        "target": fce.target_url,
+                                        "foreign_rules": fce.foreign_rules,
+                                        "message": str(fce),
+                                    })
+                        except Exception as exc:
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["failed"] += 1
+                                    TASKS[tid]["errors"].append(f"{item.get('source', '')}: {str(exc)}")
+
+                        with TASKS_LOCK:
+                            if tid in TASKS and not TASKS[tid].get("cancelled"):
+                                TASKS[tid]["current"] = idx
+
+                        if len(pending_cache) >= 5 or idx == len(items_list):
+                            _persist_bulk_redirect_cache(pending_cache)
+                            pending_cache = []
+
+                    if pending_cache:
+                        _persist_bulk_redirect_cache(pending_cache)
+
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "completed"
+                except Exception as exc:
+                    if pending_cache:
+                        _persist_bulk_redirect_cache(pending_cache)
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "error"
+                            TASKS[tid]["error"] = str(exc)
+
+            threading.Thread(target=run_bulk, args=(task_id, items, preserve_path, foreign_policy), daemon=True).start()
+            self._send_json(200, {"task_id": task_id, "total": len(items)})
+
+        elif path == "/api/redirect/bulk/cancel":
+            tid = body.get("task_id", "")
+            with TASKS_LOCK:
+                if tid in TASKS:
+                    TASKS[tid]["cancelled"] = True
+                    TASKS[tid]["status"] = "cancelled"
+            self._send_json(200, {"success": True})
+
+        elif path == "/api/redirect/delete-rule":
+            zone_id = body.get("zone_id", "").strip()
+            ruleset_id = body.get("ruleset_id", "").strip()
+            rule_id = body.get("rule_id", "").strip()
+            account_id = body.get("account_id")
+            if not zone_id or not ruleset_id or not rule_id:
+                self._send_error(400, "Parameter rule tidak lengkap")
+                return
+            try:
+                delete_redirect_rule(zone_id, ruleset_id, rule_id, account_id=account_id)
+                self._send_json(200, {"success": True})
+            except Exception as e:
+                self._send_error(500, str(e))
+
+        elif path == "/api/redirect/delete-bulk/start" or path == "/api/redirect/delete-bulk":
+            zones_to_del = body.get("zones", [])
+            if not zones_to_del:
+                self._send_error(400, "Daftar zones kosong")
+                return
+
+            task_id = str(uuid.uuid4())
+            register_background_task(task_id, {
+                "task_id": task_id,
+                "type": "delete_bulk",
+                "mode": "delete_bulk",
+                "status": "running",
+                "current": 0,
+                "total": len(zones_to_del),
+                "current_domain": zones_to_del[0].get("domain", "") if zones_to_del else "",
+                "deleted_rules_count": 0,
+                "processed_domains": 0,
+                "errors": [],
+                "processed_domain_names": [item.get("domain") for item in zones_to_del if item.get("domain")],
+                "cancelled": False,
+            })
+
+            def run_delete_bulk(tid: str, zones_list: list):
+                cached = config_manager.load_cached_domains().get("zones", [])
+                deleted_rules = 0
+                processed = 0
+                errors = []
+                try:
+                    for idx, item in enumerate(zones_list, start=1):
+                        with TASKS_LOCK:
+                            if TASKS.get(tid, {}).get("cancelled"):
+                                break
+                            dom = item.get("domain", "")
+                            TASKS[tid]["current_domain"] = dom
+
+                        zid = item.get("zone_id")
+                        acc = item.get("account_id")
+
+                        if not zid and dom:
+                            found_acc, _, found_z, _ = find_zone_across_accounts(dom, cached_zones=cached)
+                            if found_z:
+                                zid = get_zone_attr(found_z, "id")
+                                acc = acc or found_acc
+
+                        if zid:
+                            try:
+                                num_del = delete_matching_redirects_for_domain(zone_id=zid, source_domain=dom, account_id=acc)
+                                deleted_rules += num_del
+                                processed += 1
+                            except Exception as exc:
+                                errors.append(f"{dom}: {str(exc)}")
+
+                        with TASKS_LOCK:
+                            if tid in TASKS and not TASKS[tid].get("cancelled"):
+                                TASKS[tid]["current"] = idx
+                                TASKS[tid]["deleted_rules_count"] = deleted_rules
+                                TASKS[tid]["processed_domains"] = processed
+                                TASKS[tid]["errors"] = errors
+
+                    # Update local cache
+                    cache = config_manager.load_cached_domains()
+                    t = cache.get("targets", {})
+                    rc = cache.get("redirect_checks", {})
+                    for item in zones_list:
+                        zid = item.get("zone_id")
+                        dom = (item.get("domain") or "").lower()
+                        if zid and zid in t:
+                            del t[zid]
+                        if dom and dom in t:
+                            del t[dom]
+                        if dom and dom in rc:
+                            rc[dom]["has_redirect"] = False
+                            rc[dom]["status_code"] = 200
+                            rc[dom]["target_url"] = ""
+                            rc[dom]["final_url"] = f"http://{dom}"
+                            rc[dom]["hops"] = 0
+                            rc[dom]["is_multiple"] = False
+                            rc[dom]["chain"] = []
+                    config_manager.save_cached_domains(cache.get("zones", []), targets=t, redirect_checks=rc, overwrite_maps=True)
+
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "completed"
+                            TASKS[tid]["deleted_rules_count"] = deleted_rules
+                            TASKS[tid]["processed_domains"] = processed
+                except Exception as exc:
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "error"
+                            TASKS[tid]["error"] = str(exc)
+
+            threading.Thread(target=run_delete_bulk, args=(task_id, zones_to_del), daemon=True).start()
+            self._send_json(200, {
+                "success": True,
+                "task_id": task_id,
+                "total": len(zones_to_del),
+            })
+
+        elif path == "/api/redirect/delete-bulk/cancel":
+            tid = body.get("task_id", "")
+            with TASKS_LOCK:
+                if tid in TASKS:
+                    TASKS[tid]["cancelled"] = True
+                    TASKS[tid]["status"] = "cancelled"
+            self._send_json(200, {"success": True})
+
+        elif path == "/api/redirect/trace-single":
+            domain = body.get("domain", "").strip()
+            if not domain:
+                self._send_error(400, "Domain kosong")
+                return
+            res = check_live_redirect(domain)
+            if res.get("has_redirect") and res.get("target_url"):
+                try:
+                    cache = config_manager.load_cached_domains()
+                    t = cache.get("targets", {})
+                    t[domain.lower()] = res["target_url"]
+                    rc = cache.get("redirect_checks", {})
+                    rc[domain.lower()] = res
+                    config_manager.save_cached_domains(cache.get("zones", []), targets=t, redirect_checks=rc, overwrite_maps=True)
+                except Exception:
+                    pass
+            self._send_json(200, res)
+
+        elif path == "/api/redirect/check-live":
+            domains_to_check = body.get("domains", [])
+            if not domains_to_check:
+                self._send_error(400, "Daftar domain kosong")
+                return
+
+            task_id = str(uuid.uuid4())
+            register_background_task(task_id, {
+                "task_id": task_id,
+                "type": "live_check",
+                "mode": "live_check",
+                "status": "running",
+                "current": 0,
+                "total": len(domains_to_check),
+                "results": {},
+                "cancelled": False,
+            })
+
+            def run_live_check(tid: str, doms: list):
+                results_map = {}
+                try:
+                    with ThreadPoolExecutor(max_workers=10) as executor:
+                        future_to_dom = {executor.submit(check_live_redirect, d): d for d in doms}
+                        count = 0
+                        for future in as_completed(future_to_dom):
+                            with TASKS_LOCK:
+                                if TASKS.get(tid, {}).get("cancelled"):
+                                    break
+                            d = future_to_dom[future]
+                            try:
+                                r = future.result()
+                                results_map[d.lower()] = r
+                            except Exception:
+                                results_map[d.lower()] = {
+                                    "domain": d,
+                                    "target_url": "",
+                                    "status_code": 0,
+                                    "hops": 0,
+                                    "has_redirect": False,
+                                    "is_multiple": False,
+                                    "chain": [],
+                                    "bypassed_nawala": False,
+                                }
+                            count += 1
+                            with TASKS_LOCK:
+                                if tid in TASKS and not TASKS[tid].get("cancelled"):
+                                    TASKS[tid]["current"] = count
+                                    TASKS[tid]["results"][d.lower()] = results_map[d.lower()]
+
+                    # Save to persistent cache
+                    cache = config_manager.load_cached_domains()
+                    existing_targets = cache.get("targets", {})
+                    existing_checks = cache.get("redirect_checks", {})
+                    zones_cached = cache.get("zones", [])
+                    for d_name, r in results_map.items():
+                        existing_checks[d_name] = r
+                        if r.get("has_redirect") and r.get("target_url"):
+                            existing_targets[d_name] = r["target_url"]
+                        elif not r.get("has_redirect"):
+                            if d_name in existing_targets:
+                                del existing_targets[d_name]
+                            zid = next((z.get("id") for z in zones_cached if (z.get("name") or "").lower() == d_name), None)
+                            if zid and zid in existing_targets:
+                                del existing_targets[zid]
+                    config_manager.save_cached_domains(
+                        zones_cached,
+                        targets=existing_targets,
+                        redirect_checks=existing_checks,
+                        overwrite_maps=True,
+                    )
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "completed"
+                except Exception as exc:
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "error"
+                            TASKS[tid]["error"] = str(exc)
+
+            threading.Thread(target=run_live_check, args=(task_id, domains_to_check), daemon=True).start()
+            self._send_json(200, {"task_id": task_id, "total": len(domains_to_check)})
+
+        elif path == "/api/redirect/check-live/cancel":
+            tid = body.get("task_id", "")
+            with TASKS_LOCK:
+                if tid in TASKS:
+                    TASKS[tid]["cancelled"] = True
+                    TASKS[tid]["status"] = "cancelled"
+            self._send_json(200, {"success": True})
+
+        # FLAREPILOT MODULE ROUTES
+        elif path == "/api/pilot/execute":
+            # mode: "add_zones" | "point_ip" | "set_ssl" | "nameservers"
+            mode = body.get("mode", "point_ip")
+            items = body.get("items", [])  # list of {domain, ip, profile}
+            global_ip = (body.get("global_ip") or "").strip()
+            proxied = bool(body.get("proxied", True))
+            point_www = bool(body.get("point_www", True))
+            ssl_mode_choice = body.get("ssl_mode", "flexible")
+            always_https = bool(body.get("always_https", True))
+
+            if not items:
+                self._send_error(400, "Daftar domain/item kosong")
+                return
+
+            task_id = str(uuid.uuid4())
+            register_background_task(task_id, {
+                "task_id": task_id,
+                "type": f"pilot_{mode}",
+                "mode": mode,
+                "status": "running",
+                "current": 0,
+                "total": len(items),
+                "success": 0,
+                "failed": 0,
+                "results": [],
+                "errors": [],
+                "processed_domain_names": [item.get("domain") for item in items if item.get("domain")],
+                "cancelled": False,
+            })
+
+            def run_pilot_task(tid: str, itms: list, m: str):
+                cached = config_manager.load_cached_domains().get("zones", [])
+                try:
+                    for idx, itm in enumerate(itms, start=1):
+                        with TASKS_LOCK:
+                            if TASKS.get(tid, {}).get("cancelled"):
+                                break
+
+                        raw_dom = itm.get("domain", "")
+                        clean_dom = clean_domain_input(raw_dom)
+                        target_ip = itm.get("ip") or global_ip
+                        assigned_prof = itm.get("profile")
+
+                        # Auto-find zone and account across accounts
+                        acc_id, _, found_zone, _ = find_zone_across_accounts(clean_dom, cached_zones=cached)
+                        if assigned_prof and active_session.get_account(assigned_prof):
+                            acc_id = assigned_prof
+
+                        zid = get_zone_attr(found_zone, "id") if found_zone else None
+
+                        res_item = {
+                            "domain": clean_dom,
+                            "ip": target_ip,
+                            "profile": acc_id or "Auto",
+                            "status": "Failed",
+                            "nameservers": [],
+                            "details": "",
+                        }
+
+                        try:
+                            # 1. Zone Add (if onboarding or zone missing)
+                            if m == "add_zones" or (not zid and m in ("point_ip", "nameservers", "set_ssl")):
+                                z_data = add_zone(clean_dom, account_id=acc_id)
+                                zid = z_data.get("zone_id")
+                                res_item["nameservers"] = z_data.get("name_servers", [])
+                                if m == "add_zones":
+                                    res_item["status"] = "Success"
+                                    res_item["details"] = f"Zone dibuat (NS: {', '.join(res_item['nameservers'][:2])})"
+
+                            # 2. Point IP
+                            if m == "point_ip":
+                                if not zid:
+                                    z_data = add_zone(clean_dom, account_id=acc_id)
+                                    zid = z_data.get("zone_id")
+                                    res_item["nameservers"] = z_data.get("name_servers", [])
+
+                                if not target_ip:
+                                    raise ValueError("Target IPv4 belum ditentukan")
+
+                                p_res = point_domain_ip(
+                                    zone_id=zid,
+                                    domain=clean_dom,
+                                    target_ip=target_ip,
+                                    proxied=proxied,
+                                    point_www=point_www,
+                                    account_id=acc_id,
+                                )
+
+                                # Also apply auto SSL flexible and https if requested
+                                if ssl_mode_choice:
+                                    try:
+                                        set_ssl_mode(zid, mode=ssl_mode_choice, account_id=acc_id)
+                                    except Exception:
+                                        pass
+                                if always_https:
+                                    try:
+                                        set_always_use_https(zid, enabled=True, account_id=acc_id)
+                                    except Exception:
+                                        pass
+
+                                res_item["status"] = "Success"
+                                res_item["details"] = f"A Record dipointing ke {target_ip} (Proxy: {'ON' if proxied else 'OFF'})"
+
+                            # 3. SSL Only
+                            elif m == "set_ssl":
+                                if not zid:
+                                    raise ValueError(f"Domain '{clean_dom}' belum ada di akun Cloudflare.")
+                                set_ssl_mode(zid, mode=ssl_mode_choice, account_id=acc_id)
+                                if always_https:
+                                    set_always_use_https(zid, enabled=True, account_id=acc_id)
+                                res_item["status"] = "Success"
+                                res_item["details"] = f"SSL diatur ke {ssl_mode_choice.upper()} & HTTPS Aktif"
+
+                            # 4. Nameservers
+                            elif m == "nameservers":
+                                if not zid:
+                                    z_data = add_zone(clean_dom, account_id=acc_id)
+                                    res_item["nameservers"] = z_data.get("name_servers", [])
+                                else:
+                                    raw_ns = (
+                                        getattr(found_zone, "name_servers", None)
+                                        if hasattr(found_zone, "name_servers")
+                                        else (found_zone.get("name_servers") if isinstance(found_zone, dict) else None)
+                                    )
+                                    res_item["nameservers"] = list(raw_ns) if isinstance(raw_ns, (list, tuple)) else []
+                                res_item["status"] = "Success"
+                                res_item["details"] = ", ".join(res_item["nameservers"])
+
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["success"] += 1
+                                    TASKS[tid]["results"].append(res_item)
+
+                        except Exception as exc:
+                            res_item["status"] = "Failed"
+                            res_item["details"] = str(exc)
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["failed"] += 1
+                                    TASKS[tid]["results"].append(res_item)
+                                    TASKS[tid]["errors"].append(f"{clean_dom}: {str(exc)}")
+
+                        with TASKS_LOCK:
+                            if tid in TASKS and not TASKS[tid].get("cancelled"):
+                                TASKS[tid]["current"] = idx
+
+                        time.sleep(0.3)
+
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "completed"
+                except Exception as exc:
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "error"
+                            TASKS[tid]["error"] = str(exc)
+
+            threading.Thread(target=run_pilot_task, args=(task_id, items, mode), daemon=True).start()
+            self._send_json(200, {"task_id": task_id, "total": len(items)})
+
+        elif path == "/api/pilot/task/cancel":
+            tid = body.get("task_id", "")
+            with TASKS_LOCK:
+                if tid in TASKS:
+                    TASKS[tid]["cancelled"] = True
+                    TASKS[tid]["status"] = "cancelled"
+            self._send_json(200, {"success": True})
+
+        # INDEXRADAR MODULE ROUTES
+        elif path == "/api/indexradar/test-api" or (path == "/api/indexradar/balance" and self.command == "POST"):
+            req_key = (body.get("key") or body.get("captcha_api_key") or "").strip()
+            if not req_key:
+                cfg = config_manager.load_config()
+                req_key = cfg.get("captcha_api_key", "").strip()
+            if not req_key:
+                self._send_error(400, "API Key 2Captcha tidak boleh kosong.")
+                return
+            rep = check_2captcha_key(req_key)
+            self._send_json(200, {
+                "success": rep.get("valid", False),
+                "valid": rep.get("valid", False),
+                "balance": rep.get("balance"),
+                "message": rep.get("message"),
+                "error": rep.get("error"),
+                "code": rep.get("code")
+            })
+
+        elif path == "/api/indexradar/start":
+            domains = body.get("domains", [])
+            use_cap = bool(body.get("use_captcha", True))
+            cap_key = (body.get("captcha_key") or "").strip()
+            num_th = _safe_int(body.get("threads", 2), 2, min_val=1, max_val=6)
+            delay = _safe_float(body.get("delay", 2.0), 2.0, min_val=0.5, max_val=60.0)
+
+            if not cap_key:
+                cfg = config_manager.load_config()
+                cap_key = cfg.get("captcha_api_key", "")
+
+            res = index_radar_supervisor.start(
+                domains=domains,
+                use_captcha=use_cap,
+                captcha_key=cap_key,
+                num_threads=num_th,
+                base_delay=delay,
+            )
+            if res.get("success"):
+                self._send_json(200, res)
+            else:
+                self._send_error(400, res.get("error", "Gagal memulai IndexRadar"))
+
+        elif path == "/api/indexradar/pause":
+            index_radar_supervisor.pause()
+            self._send_json(200, {"success": True, "paused": True})
+
+        elif path == "/api/indexradar/resume":
+            index_radar_supervisor.resume()
+            self._send_json(200, {"success": True, "paused": False})
+
+        elif path == "/api/indexradar/cancel":
+            index_radar_supervisor.stop()
+            self._send_json(200, {"success": True, "cancelled": True})
+
+        elif path == "/api/indexradar/reset":
+            res = index_radar_supervisor.reset()
+            self._send_json(200, res)
+
+        # REDIRECT CHECKER POST ROUTES
+        elif path == "/api/checker/single":
+            url = (body.get("url") or "").strip()
+            if not url:
+                self._send_error(400, "URL atau nama domain kosong.")
+                return
+            res = trace_redirect(url)
+            self._send_json(200, res)
+
+        elif path == "/api/checker/bulk/start":
+            items = body.get("items", [])
+            threads = _safe_int(body.get("threads", 10), 10, min_val=1, max_val=20)
+            timeout = _safe_float(body.get("timeout", 6.0), 6.0, min_val=1.0, max_val=30.0)
+            res = bulk_redirect_checker.start(items=items, num_threads=threads, timeout=timeout)
+            if res.get("success"):
+                self._send_json(200, res)
+            else:
+                self._send_error(400, res.get("error", "Gagal memulai pemeriksaan redirect."))
+
+        elif path == "/api/checker/bulk/cancel":
+            bulk_redirect_checker.stop()
+            self._send_json(200, {"success": True, "cancelled": True})
+
+        elif path == "/api/checker/bulk/reset":
+            res = bulk_redirect_checker.reset()
+            self._send_json(200, res)
+
+        # DOMAIN PORTFOLIO POST ROUTES
+        elif path == "/api/portfolio/sync/start":
+            acc_id = body.get("account_id")
+            if acc_id is not None:
+                try:
+                    acc_id = int(acc_id)
+                except Exception:
+                    acc_id = None
+            started = sync_service.start_sync(account_id=acc_id)
+            if started:
+                self._send_json(200, {"success": True, "message": "Sinkronisasi dimulai di background."})
+            else:
+                self._send_error(409, "Sinkronisasi sedang berjalan, harap tunggu selesai.")
+
+        elif path == "/api/portfolio/accounts/test":
+            res = sync_service.test_account(body)
+            self._send_json(200, res)
+
+        elif path == "/api/portfolio/accounts/test-saved":
+            acc_id = _safe_int(body.get("account_id"), 0, min_val=0)
+            if not acc_id:
+                self._send_error(400, "ID Akun wajib disertakan.")
+                return
+            res = sync_service.test_saved_account(acc_id)
+            self._send_json(200, res)
+
+        elif path == "/api/portfolio/ns-profiles/save":
+            fp = str(body.get("fingerprint") or "").strip()
+            label = str(body.get("label") or "").strip()
+            if not fp:
+                self._send_error(400, "Fingerprint NS wajib disertakan.")
+                return
+            ok = portfolio_db.save_ns_profile_label(fp, label)
+            portfolio_db.sync_to_json_cache()
+            self._send_json(200, {"success": ok, "message": f"Nama profil NS disimpan: {label or '(kosong)'}."})
+
+        elif path == "/api/portfolio/ns-backfill/start":
+            acc_id = _safe_int(body.get("account_id"), 0, min_val=0) or None
+            res = sync_service.start_ns_backfill(account_id=acc_id)
+            self._send_json(200, res)
+
+        elif path == "/api/portfolio/domains/bulk-action":
+            action = str(body.get("action") or "").strip().lower()
+            raw_ids = body.get("domain_ids") or []
+            if not isinstance(raw_ids, list) or not raw_ids:
+                self._send_error(400, "Pilih minimal 1 domain terlebih dahulu.")
+                return
+            if action == "wont_renew":
+                cnt = portfolio_db.bulk_set_wont_renew(raw_ids, True)
+                self._send_json(200, {"success": True, "updated": cnt, "message": f"{cnt} domain ditandai Drop (Won't Renew)."})
+            elif action == "restore":
+                cnt = portfolio_db.bulk_set_wont_renew(raw_ids, False)
+                self._send_json(200, {"success": True, "updated": cnt, "message": f"{cnt} domain dipulihkan ke Keep."})
+            elif action in ("add_tag", "remove_tag"):
+                tag = str(body.get("tag") or "").strip()
+                if not tag:
+                    self._send_error(400, "Nama tag wajib diisi.")
+                    return
+                cnt = portfolio_db.bulk_modify_tag(raw_ids, tag, action="remove" if action == "remove_tag" else "add")
+                verb = "dihapus dari" if action == "remove_tag" else "ditambahkan ke"
+                self._send_json(200, {"success": True, "updated": cnt, "message": f"Tag '{tag}' {verb} {cnt} domain."})
+            else:
+                self._send_error(400, f"Aksi bulk '{action}' tidak dikenal.")
+
+        elif path == "/api/portfolio/accounts/save":
+            label = body.get("label", "").strip()
+            reg_code = body.get("registrar_code", "").strip()
+            if not label or not reg_code:
+                self._send_error(400, "Nama label akun dan pilihan registrar wajib diisi.")
+                return
+            acc_id = portfolio_db.save_account(body)
+            self._send_json(200, {"success": True, "account_id": acc_id, "message": "Akun registrar tersimpan."})
+
+        elif path == "/api/portfolio/accounts/delete":
+            acc_id = _safe_int(body.get("account_id"), 0, min_val=0)
+            if not acc_id:
+                self._send_error(400, "ID Akun wajib disertakan dan berupa angka valid.")
+                return
+            portfolio_db.delete_account(acc_id)
+            self._send_json(200, {"success": True, "message": "Akun dan domain terkait telah dihapus."})
+
+        elif path == "/api/portfolio/domains/toggle-wont-renew":
+            d_id = _safe_int(body.get("domain_id"), 0, min_val=0)
+            wont_renew = bool(body.get("wont_renew", False))
+            if not d_id:
+                self._send_error(400, "ID Domain wajib disertakan dan berupa angka valid.")
+                return
+            portfolio_db.toggle_wont_renew(d_id, wont_renew)
+            self._send_json(200, {"success": True, "wont_renew": wont_renew})
+
+        elif path == "/api/portfolio/domains/toggle-favorite":
+            d_id = _safe_int(body.get("domain_id"), 0, min_val=0)
+            fav = bool(body.get("is_favorite", False))
+            if not d_id:
+                self._send_error(400, "ID Domain wajib disertakan dan berupa angka valid.")
+                return
+            portfolio_db.toggle_favorite(d_id, fav)
+            self._send_json(200, {"success": True, "is_favorite": fav})
+
+        elif path == "/api/portfolio/domains/update-notes":
+            d_id = _safe_int(body.get("domain_id"), 0, min_val=0)
+            notes = str(body.get("notes", ""))
+            tags = str(body.get("tags", ""))
+            if not d_id:
+                self._send_error(400, "ID Domain wajib disertakan dan berupa angka valid.")
+                return
+            portfolio_db.update_domain_details(d_id, notes=notes, tags=tags)
+            self._send_json(200, {"success": True, "message": "Catatan berhasil diperbarui."})
+
+        elif path == "/api/portfolio/domains/delete":
+            d_id = _safe_int(body.get("domain_id"), 0, min_val=0)
+            if not d_id:
+                self._send_error(400, "ID Domain wajib disertakan dan berupa angka valid.")
+                return
+            portfolio_db.delete_domain(d_id)
+            self._send_json(200, {"success": True, "message": "Domain berhasil dihapus dari portofolio."})
+
+        elif path == "/api/portfolio/domains/import":
+            raw_text = body.get("raw_text", "")
+            reg_code = body.get("registrar_code", "manual")
+            acc_id = _safe_int(body.get("account_id"), 0, min_val=0) or None
+            notes = body.get("notes", "")
+            tags = body.get("tags", "")
+            if not raw_text.strip():
+                self._send_error(400, "Daftar domain tidak boleh kosong.")
+                return
+            res = sync_service.bulk_import_domains(
+                raw_text=raw_text,
+                default_registrar=reg_code,
+                account_id=acc_id,
+                notes=notes,
+                tags=tags
+            )
+            self._send_json(200, {"success": True, "data": res})
+
+        elif path == "/api/portfolio/bulk-search":
+            raw = body.get("raw_domains", "")
+            if isinstance(raw, str):
+                lines = raw.splitlines()
+            elif isinstance(raw, list):
+                lines = [str(x) for x in raw]
+            else:
+                lines = []
+            res = portfolio_db.bulk_search_missing(lines)
+            self._send_json(200, {"success": True, "data": res})
+
+        elif path == "/api/portfolio/domains/upload-excel":
+            try:
+                import base64
+                fn = body.get("filename", "domains.xlsx")
+                b64_content = body.get("content_base64", "")
+                reg_code = body.get("registrar_code", "gname")
+                acc_id = _safe_int(body.get("account_id"), 0, min_val=0) or None
+                notes = body.get("notes", "")
+                tags = body.get("tags", "")
+
+                if not b64_content:
+                    self._send_error(400, "Konten file kosong.")
+                    return
+
+                file_bytes = base64.b64decode(b64_content)
+                if len(file_bytes) > 10 * 1024 * 1024:
+                    self._send_error(413, "Ukuran file Excel/CSV melebihi batas 10 MB.")
+                    return
+                res = import_excel_or_csv_file(
+                    file_bytes=file_bytes,
+                    filename=fn,
+                    registrar_code=reg_code,
+                    account_id=acc_id,
+                    notes=notes,
+                    tags=tags,
+                )
+                if res.get("success"):
+                    self._send_json(200, res)
+                else:
+                    self._send_error(400, res.get("error", "Gagal memproses file Excel."))
+            except Exception as e:
+                self._send_error(500, f"Gagal membaca file: {str(e)}")
+
+        else:
+            self._send_error(404, f"POST endpoint '{path}' tidak ditemukan")
+
+
+def find_available_port(start_port: int = 5080, max_attempts: int = 25) -> int:
+    """Finds the first available TCP port starting from start_port."""
+    import socket
+    for p in range(start_port, start_port + max_attempts):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.3)
+            if s.connect_ex(("127.0.0.1", p)) != 0:
+                return p
+    return start_port
+
+
+def run_server(port: int = 5080, open_browser: bool = True):
+    """Starts local FlareSuite HTTP server on 127.0.0.1:port."""
+    init_session_from_config()
+    try:
+        portfolio_db.init_db()
+    except Exception:
+        pass
+
+    actual_port = port
+    httpd = None
+    # Auto fallback to next free port if specified port is occupied
+    for candidate in range(port, port + 20):
+        try:
+            server_address = ("127.0.0.1", candidate)
+            httpd = ThreadingHTTPServer(server_address, FlareSuiteWebHandler)
+            actual_port = candidate
+            break
+        except OSError:
+            continue
+
+    if httpd is None:
+        raise OSError(f"Tidak dapat menemukan port lokal yang bebas mulai dari port {port}.")
+
+    url = f"http://127.0.0.1:{actual_port}"
+    print("=" * 72)
+    print("  🔥 FLARESUITE UNIFIED LOCAL WEB DASHBOARD (HTML5 + FAST ENGINE)")
+    print("  FlareRedirect • FlarePilot • IndexRadar — Consolidated Edition")
+    print("=" * 72)
+    print(f"  URL Dashboard Lokal : http://localhost:{actual_port}")
+    print(f"  Akses Langsung IP   : {url}")
+    print(f"  Penyimpanan Data   : {config_manager.get_cache_file_path()}")
+    print("  Tekan Ctrl + C di terminal ini untuk mematikan server.")
+    print("=" * 72)
+
+    if open_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[INFO] FlareSuite server dimatikan oleh pengguna.")
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    cfg = config_manager.load_config()
+    port = cfg.get("port", 5080)
+    if len(sys.argv) > 1 and sys.argv[1].isdigit():
+        port = int(sys.argv[1])
+    else:
+        port = find_available_port(start_port=port)
+    run_server(port=port)
+
