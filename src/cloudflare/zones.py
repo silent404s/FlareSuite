@@ -34,6 +34,7 @@ class ZoneItem:
             "status": self.status,
             "account_id": self.account_id,
             "account_label": self.account_label,
+            "name_servers": self.name_servers,
         }
 
 

@@ -242,6 +242,202 @@ def _safe_float(val: Any, default: float, min_val: Optional[float] = None, max_v
     return num
 
 
+_UPDATE_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+_UPDATE_CACHE_LOCK = threading.Lock()
+
+
+def _parse_semver(ver: str) -> tuple:
+    parts = []
+    for token in str(ver or "0.0.0").lstrip("vV").split("."):
+        digits = "".join(ch for ch in token if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
+
+
+def _run_git_cmd(args: List[str], timeout: int = 12) -> tuple:
+    import subprocess
+    repo_dir = str(Path(__file__).resolve().parent.parent)
+    try:
+        proc = subprocess.run(
+            ["git", *args],
+            cwd=repo_dir,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            encoding="utf-8",
+            errors="replace",
+        )
+        return proc.returncode, (proc.stdout or "").strip(), (proc.stderr or "").strip()
+    except Exception as exc:
+        return -1, "", str(exc)
+
+
+def _load_local_version_info() -> Dict[str, Any]:
+    ver_path = Path(__file__).resolve().parent.parent / "version.json"
+    try:
+        data = json.loads(ver_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except Exception:
+        pass
+    return {
+        "version": "2.0.0",
+        "app_name": "FlareSuite",
+        "repo": "silent404s/FlareSuite",
+        "branch": "main",
+        "changelog": [],
+    }
+
+
+def get_system_update_status(force: bool = False) -> Dict[str, Any]:
+    """Checks local version & git commit against GitHub main branch."""
+    now = time.time()
+    with _UPDATE_CACHE_LOCK:
+        if not force and _UPDATE_CACHE["data"] is not None and (now - _UPDATE_CACHE["ts"]) < 45:
+            return _UPDATE_CACHE["data"]
+
+    local_info = _load_local_version_info()
+    local_version = str(local_info.get("version") or "2.0.0")
+    repo = str(local_info.get("repo") or "silent404s/FlareSuite").strip()
+    branch = str(local_info.get("branch") or "main").strip()
+    local_changelog = local_info.get("changelog") if isinstance(local_info.get("changelog"), list) else []
+
+    repo_root = Path(__file__).resolve().parent.parent
+    is_git_repo = (repo_root / ".git").exists()
+    local_sha = ""
+    local_short_sha = ""
+    git_commits: List[Dict[str, str]] = []
+
+    if is_git_repo:
+        rc, out, _ = _run_git_cmd(["rev-parse", "HEAD"], timeout=5)
+        if rc == 0 and out:
+            local_sha = out
+            local_short_sha = out[:7]
+        rc_log, log_out, _ = _run_git_cmd(
+            ["log", "-n", "15", "--pretty=format:%h|%ad|%s", "--date=format:%d/%m/%Y"],
+            timeout=5,
+        )
+        if rc_log == 0 and log_out:
+            for line in log_out.splitlines():
+                parts = line.split("|", 2)
+                if len(parts) == 3:
+                    git_commits.append({"hash": parts[0], "date": parts[1], "message": parts[2]})
+
+    remote_version = local_version
+    remote_sha = ""
+    remote_short_sha = ""
+    remote_commit_msg = ""
+    remote_commit_date = ""
+    remote_changelog = local_changelog
+    check_error = ""
+
+    # 1. Fetch latest commit on GitHub branch
+    try:
+        import urllib.request
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/commits/{branch}",
+            headers={"User-Agent": "FlareSuite-Updater", "Accept": "application/vnd.github+json"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            cdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            remote_sha = str(cdata.get("sha") or "")
+            remote_short_sha = remote_sha[:7] if remote_sha else ""
+            commit_obj = cdata.get("commit") or {}
+            remote_commit_msg = str(commit_obj.get("message") or "").splitlines()[0]
+            raw_dt = str((commit_obj.get("committer") or {}).get("date") or "")
+            if len(raw_dt) >= 10:
+                y, m, d = raw_dt[:10].split("-")
+                remote_commit_date = f"{d}/{m}/{y}"
+    except Exception as exc:
+        check_error = f"Gagal mengecek GitHub: {exc}"
+
+    # 2. Fetch remote version.json for latest version & changelog
+    try:
+        import urllib.request
+        v_url = f"https://raw.githubusercontent.com/{repo}/{branch}/version.json?t={int(now)}"
+        req_v = urllib.request.Request(v_url, headers={"User-Agent": "FlareSuite-Updater"})
+        with urllib.request.urlopen(req_v, timeout=6) as resp:
+            vdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if isinstance(vdata, dict):
+                if vdata.get("version"):
+                    remote_version = str(vdata["version"])
+                if isinstance(vdata.get("changelog"), list) and vdata["changelog"]:
+                    remote_changelog = vdata["changelog"]
+    except Exception:
+        pass
+
+    update_required = False
+    if remote_sha and local_sha and remote_sha != local_sha and is_git_repo:
+        # Only require update if remote_sha is NOT already an ancestor of local HEAD
+        # (prevents false positive when developer has unpushed local commits)
+        rc_anc, _, _ = _run_git_cmd(["merge-base", "--is-ancestor", remote_sha, "HEAD"], timeout=5)
+        if rc_anc != 0:
+            update_required = True
+    elif not is_git_repo and _parse_semver(remote_version) > _parse_semver(local_version):
+        update_required = True
+
+    result = {
+        "local_version": local_version,
+        "remote_version": remote_version,
+        "local_sha": local_short_sha or "-",
+        "remote_sha": remote_short_sha or "-",
+        "remote_commit_msg": remote_commit_msg,
+        "remote_commit_date": remote_commit_date,
+        "update_required": update_required,
+        "is_git_repo": is_git_repo,
+        "repo": repo,
+        "branch": branch,
+        "changelog": local_changelog,
+        "remote_changelog": remote_changelog,
+        "git_commits": git_commits,
+        "check_error": check_error,
+        "checked_at": time.strftime("%d/%m/%Y %H:%M:%S"),
+    }
+
+    with _UPDATE_CACHE_LOCK:
+        _UPDATE_CACHE["ts"] = now
+        _UPDATE_CACHE["data"] = result
+    return result
+
+
+def apply_system_git_update() -> Dict[str, Any]:
+    """Pulls latest commits from GitHub origin/main safely and signals server restart."""
+    local_info = _load_local_version_info()
+    branch = str(local_info.get("branch") or "main").strip()
+    repo_root = Path(__file__).resolve().parent.parent
+    if not (repo_root / ".git").exists():
+        return {
+            "success": False,
+            "error": "Folder instalasi ini bukan repository Git. Silakan clone ulang dari GitHub (https://github.com/silent404s/FlareSuite.git).",
+        }
+
+    rc_f, _, err_f = _run_git_cmd(["fetch", "origin", branch], timeout=25)
+    if rc_f != 0:
+        return {"success": False, "error": f"Gagal fetch dari GitHub: {err_f}"}
+
+    rc_p, out_p, err_p = _run_git_cmd(["pull", "--ff-only", "origin", branch], timeout=25)
+    if rc_p != 0:
+        return {
+            "success": False,
+            "error": f"Gagal git pull otomatis ({err_p or out_p}). Pastikan tidak ada file yang bentrok atau jalankan 'git pull origin {branch}' secara manual.",
+        }
+
+    with _UPDATE_CACHE_LOCK:
+        _UPDATE_CACHE["ts"] = 0.0
+        _UPDATE_CACHE["data"] = None
+
+    new_info = _load_local_version_info()
+    return {
+        "success": True,
+        "restarting": True,
+        "new_version": str(new_info.get("version") or "2.1.0"),
+        "output": out_p or "Updated successfully.",
+        "message": "Update berhasil ditarik dari GitHub. Server FlareSuite sedang restart otomatis...",
+    }
+
+
 class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
     """Unified HTTP request handler for FlareSuite Web Dashboard."""
 
@@ -381,6 +577,10 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
         elif path == "/api/domains":
             cache = config_manager.load_cached_domains()
             self._send_json(200, cache)
+
+        elif path == "/api/system/update-status":
+            force_check = qs.get("force", ["0"])[0] in ("1", "true", "yes")
+            self._send_json(200, get_system_update_status(force=force_check))
 
         elif path == "/api/redirect/zone-rules":
             zone_id = qs.get("zone_id", [""])[0]
@@ -697,7 +897,32 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                     cfg["current_profile"] = next(iter(profs.keys())) if profs else ""
                 config_manager.save_config(cfg)
                 init_session_from_config()
-                self._send_json(200, {"success": True, "current_profile": cfg.get("current_profile", "")})
+
+                # Auto-prune cached domains belonging to disconnected/deleted accounts
+                removed_count = 0
+                try:
+                    cache = config_manager.load_cached_domains()
+                    active_ids = {a.account_id for a in active_session.get_all_accounts()}
+                    active_labels = {a.label.lower() for a in active_session.get_all_accounts()}
+                    old_zones = cache.get("zones", [])
+                    pruned_zones = [
+                        z for z in old_zones
+                        if (z.get("account_id") in active_ids) or ((z.get("account_label") or "").lower() in active_labels)
+                    ]
+                    removed_count = len(old_zones) - len(pruned_zones)
+                    valid_zids = {z.get("id") for z in pruned_zones if z.get("id")}
+                    valid_names = {z.get("name").lower() for z in pruned_zones if z.get("name")}
+                    new_targets = {k: v for k, v in cache.get("targets", {}).items() if k in valid_zids or k.lower() in valid_names}
+                    new_checks = {k: v for k, v in cache.get("redirect_checks", {}).items() if k.lower() in valid_names}
+                    config_manager.save_cached_domains(pruned_zones, targets=new_targets, redirect_checks=new_checks, overwrite_maps=True)
+                except Exception:
+                    pass
+
+                self._send_json(200, {
+                    "success": True,
+                    "current_profile": cfg.get("current_profile", ""),
+                    "removed_domains": removed_count,
+                })
             else:
                 self._send_error(404, "Profil tidak ditemukan")
 
@@ -1226,13 +1451,22 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                             acc_id = assigned_prof
 
                         zid = get_zone_attr(found_zone, "id") if found_zone else None
+                        initial_ns = []
+                        if found_zone is not None:
+                            raw_ns = (
+                                getattr(found_zone, "name_servers", None)
+                                if hasattr(found_zone, "name_servers")
+                                else (found_zone.get("name_servers") if isinstance(found_zone, dict) else None)
+                            )
+                            if isinstance(raw_ns, (list, tuple)):
+                                initial_ns = [str(x) for x in raw_ns if x]
 
                         res_item = {
                             "domain": clean_dom,
                             "ip": target_ip,
                             "profile": acc_id or "Auto",
                             "status": "Failed",
-                            "nameservers": [],
+                            "nameservers": initial_ns,
                             "details": "",
                         }
 
@@ -1305,6 +1539,17 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                                 res_item["status"] = "Success"
                                 res_item["details"] = ", ".join(res_item["nameservers"])
 
+                            # Ensure Cloudflare assigned nameservers are always populated for display & copy
+                            if zid and not res_item["nameservers"]:
+                                try:
+                                    from src.cloudflare.client import cf_client
+                                    z_detail = cf_client.request("GET", f"zones/{zid}", account_id=acc_id)
+                                    res_item["nameservers"] = z_detail.get("result", {}).get("name_servers", []) or []
+                                except Exception:
+                                    pass
+                            if m == "nameservers" and res_item["nameservers"] and not res_item["details"]:
+                                res_item["details"] = ", ".join(res_item["nameservers"])
+
                             with TASKS_LOCK:
                                 if tid in TASKS:
                                     TASKS[tid]["success"] += 1
@@ -1337,6 +1582,379 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             threading.Thread(target=run_pilot_task, args=(task_id, items, mode), daemon=True).start()
             self._send_json(200, {"task_id": task_id, "total": len(items)})
 
+        elif path == "/api/pilot/subdomains":
+            import ipaddress
+            items = body.get("items", [])  # list of {subdomain, ip}
+            default_ip = (body.get("default_ip") or "").strip()
+            proxied = bool(body.get("proxied", True))
+
+            if not items:
+                self._send_error(400, "Daftar subdomain kosong")
+                return
+
+            task_id = str(uuid.uuid4())
+            register_background_task(task_id, {
+                "task_id": task_id,
+                "type": "pilot_subdomains",
+                "mode": "subdomains",
+                "status": "running",
+                "current": 0,
+                "total": len(items),
+                "success": 0,
+                "failed": 0,
+                "results": [],
+                "errors": [],
+                "cancelled": False,
+            })
+
+            def run_subdomains_task(tid: str, itms: list):
+                cached = config_manager.load_cached_domains().get("zones", [])
+                try:
+                    for idx, itm in enumerate(itms, start=1):
+                        with TASKS_LOCK:
+                            if TASKS.get(tid, {}).get("cancelled"):
+                                break
+
+                        raw_sub = (itm.get("subdomain") or itm.get("domain") or "").strip()
+                        target_ip = (itm.get("ip") or default_ip).strip()
+                        res_item = {
+                            "subdomain": raw_sub,
+                            "zone_name": "-",
+                            "profile": "-",
+                            "ip": target_ip or "-",
+                            "proxied": proxied,
+                            "status": "Failed",
+                            "details": "",
+                        }
+                        try:
+                            clean_sub = clean_domain_input(raw_sub)
+                            res_item["subdomain"] = clean_sub
+                            if not target_ip:
+                                raise ValueError("Target IPv4 belum ditentukan")
+                            ipaddress.IPv4Address(target_ip)
+
+                            acc_id, acc_label, found_zone, err_msg = find_zone_across_accounts(clean_sub, cached_zones=cached)
+                            if not found_zone or not acc_id:
+                                raise ValueError(err_msg or f"Zone induk untuk '{clean_sub}' tidak ditemukan di profil Cloudflare manapun.")
+
+                            zid = get_zone_attr(found_zone, "id")
+                            zname = get_zone_attr(found_zone, "name") or clean_sub
+                            res_item["zone_name"] = zname
+                            res_item["profile"] = acc_label or acc_id
+
+                            upsert_dns_record(
+                                zone_id=zid,
+                                record_type="A",
+                                name=clean_sub,
+                                content=target_ip,
+                                proxied=proxied,
+                                ttl=1,
+                                account_id=acc_id,
+                            )
+                            res_item["status"] = "Success"
+                            res_item["details"] = f"A Record {clean_sub} → {target_ip} (Proxy: {'ON' if proxied else 'OFF'})"
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["success"] += 1
+                                    TASKS[tid]["results"].append(res_item)
+                        except Exception as exc:
+                            res_item["status"] = "Failed"
+                            res_item["details"] = str(exc)
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["failed"] += 1
+                                    TASKS[tid]["results"].append(res_item)
+                                    TASKS[tid]["errors"].append(f"{res_item['subdomain']}: {exc}")
+
+                        with TASKS_LOCK:
+                            if tid in TASKS and not TASKS[tid].get("cancelled"):
+                                TASKS[tid]["current"] = idx
+                        time.sleep(0.15)
+
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "completed"
+                except Exception as exc:
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "error"
+                            TASKS[tid]["error"] = str(exc)
+
+            threading.Thread(target=run_subdomains_task, args=(task_id, items), daemon=True).start()
+            self._send_json(200, {"task_id": task_id, "total": len(items)})
+
+        elif path == "/api/pilot/update-ip":
+            import ipaddress
+            items = body.get("items", [])  # list of {domain, ip}
+            default_ip = (body.get("default_ip") or "").strip()
+            proxied = bool(body.get("proxied", True))
+            update_www = bool(body.get("update_www", True))
+
+            if not items:
+                self._send_error(400, "Daftar domain/subdomain kosong")
+                return
+
+            task_id = str(uuid.uuid4())
+            register_background_task(task_id, {
+                "task_id": task_id,
+                "type": "pilot_update_ip",
+                "mode": "update_ip",
+                "status": "running",
+                "current": 0,
+                "total": len(items),
+                "success": 0,
+                "failed": 0,
+                "results": [],
+                "errors": [],
+                "cancelled": False,
+            })
+
+            def run_update_ip_task(tid: str, itms: list):
+                cached = config_manager.load_cached_domains().get("zones", [])
+                try:
+                    for idx, itm in enumerate(itms, start=1):
+                        with TASKS_LOCK:
+                            if TASKS.get(tid, {}).get("cancelled"):
+                                break
+
+                        raw_dom = (itm.get("domain") or "").strip()
+                        new_ip = (itm.get("ip") or default_ip).strip()
+                        res_item = {
+                            "domain": raw_dom,
+                            "zone_name": "-",
+                            "profile": "-",
+                            "old_ip": "-",
+                            "new_ip": new_ip or "-",
+                            "status": "Failed",
+                            "details": "",
+                        }
+                        try:
+                            clean_dom = clean_domain_input(raw_dom)
+                            res_item["domain"] = clean_dom
+                            if not new_ip:
+                                raise ValueError("Target IPv4 baru belum ditentukan")
+                            ipaddress.IPv4Address(new_ip)
+
+                            acc_id, acc_label, found_zone, err_msg = find_zone_across_accounts(clean_dom, cached_zones=cached)
+                            if not found_zone or not acc_id:
+                                raise ValueError(err_msg or f"Domain '{clean_dom}' tidak ditemukan di profil Cloudflare manapun.")
+
+                            zid = get_zone_attr(found_zone, "id")
+                            zname = (get_zone_attr(found_zone, "name") or clean_dom).lower()
+                            res_item["zone_name"] = zname
+                            res_item["profile"] = acc_label or acc_id
+
+                            existing_a = get_dns_records(zid, name=clean_dom, record_type="A", account_id=acc_id)
+                            if existing_a:
+                                res_item["old_ip"] = ", ".join([r.get("content", "") for r in existing_a if r.get("content")]) or "-"
+
+                            upsert_dns_record(
+                                zone_id=zid,
+                                record_type="A",
+                                name=clean_dom,
+                                content=new_ip,
+                                proxied=proxied,
+                                ttl=1,
+                                account_id=acc_id,
+                            )
+
+                            www_updated = False
+                            if update_www and clean_dom == zname:
+                                www_host = f"www.{zname}"
+                                www_recs = get_dns_records(zid, name=www_host, record_type="A", account_id=acc_id)
+                                if www_recs:
+                                    upsert_dns_record(
+                                        zone_id=zid,
+                                        record_type="A",
+                                        name=www_host,
+                                        content=new_ip,
+                                        proxied=proxied,
+                                        ttl=1,
+                                        account_id=acc_id,
+                                    )
+                                    www_updated = True
+
+                            res_item["status"] = "Success"
+                            extra_www = " (+ www)" if www_updated else ""
+                            res_item["details"] = f"IP diperbarui {res_item['old_ip']} → {new_ip}{extra_www}"
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["success"] += 1
+                                    TASKS[tid]["results"].append(res_item)
+                        except Exception as exc:
+                            res_item["status"] = "Failed"
+                            res_item["details"] = str(exc)
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["failed"] += 1
+                                    TASKS[tid]["results"].append(res_item)
+                                    TASKS[tid]["errors"].append(f"{res_item['domain']}: {exc}")
+
+                        with TASKS_LOCK:
+                            if tid in TASKS and not TASKS[tid].get("cancelled"):
+                                TASKS[tid]["current"] = idx
+                        time.sleep(0.15)
+
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "completed"
+                except Exception as exc:
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "error"
+                            TASKS[tid]["error"] = str(exc)
+
+            threading.Thread(target=run_update_ip_task, args=(task_id, items), daemon=True).start()
+            self._send_json(200, {"task_id": task_id, "total": len(items)})
+
+        elif path == "/api/pilot/check-ip":
+            domains = body.get("domains", [])
+            if not domains:
+                self._send_error(400, "Daftar domain kosong")
+                return
+
+            task_id = str(uuid.uuid4())
+            register_background_task(task_id, {
+                "task_id": task_id,
+                "type": "pilot_check_ip",
+                "mode": "check_ip",
+                "status": "running",
+                "current": 0,
+                "total": len(domains),
+                "success": 0,
+                "failed": 0,
+                "results": [],
+                "errors": [],
+                "cancelled": False,
+            })
+
+            def _resolve_public_ip(host: str) -> str:
+                try:
+                    return socket.gethostbyname(host)
+                except Exception:
+                    pass
+                # Fallback via Cloudflare DoH A-record query
+                try:
+                    import urllib.request
+                    req = urllib.request.Request(
+                        f"https://cloudflare-dns.com/dns-query?name={urllib.parse.quote(host)}&type=A",
+                        headers={"Accept": "application/dns-json"},
+                    )
+                    with urllib.request.urlopen(req, timeout=4) as resp:
+                        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                        for ans in data.get("Answer", []):
+                            if ans.get("type") == 1 and ans.get("data"):
+                                return str(ans["data"])
+                except Exception:
+                    pass
+                return "Tidak teresolusi"
+
+            def run_check_ip_task(tid: str, dom_list: list):
+                cached = config_manager.load_cached_domains().get("zones", [])
+                try:
+                    def check_one(raw_dom: str) -> dict:
+                        try:
+                            clean_dom = clean_domain_input(raw_dom)
+                        except Exception as exc:
+                            return {
+                                "domain": raw_dom,
+                                "public_ip": "-",
+                                "cf_dns_ip": "-",
+                                "proxied": None,
+                                "profile": "-",
+                                "zone_name": "-",
+                                "nameservers": [],
+                                "status": "Format Error",
+                                "details": str(exc),
+                            }
+
+                        pub_ip = _resolve_public_ip(clean_dom)
+                        acc_id, acc_label, found_zone, err_msg = find_zone_across_accounts(clean_dom, cached_zones=cached)
+                        if found_zone and acc_id:
+                            zid = get_zone_attr(found_zone, "id")
+                            zname = get_zone_attr(found_zone, "name") or clean_dom
+                            cf_dns_ip = "-"
+                            proxied_state = None
+                            try:
+                                recs = get_dns_records(zid, name=clean_dom, record_type="A", account_id=acc_id)
+                                if not recs and zname != clean_dom:
+                                    recs = get_dns_records(zid, name=zname, record_type="A", account_id=acc_id)
+                                if recs:
+                                    cf_dns_ip = ", ".join([r.get("content", "") for r in recs if r.get("content")]) or "-"
+                                    proxied_state = bool(recs[0].get("proxied"))
+                            except Exception:
+                                pass
+
+                            raw_ns = (
+                                getattr(found_zone, "name_servers", None)
+                                if hasattr(found_zone, "name_servers")
+                                else (found_zone.get("name_servers") if isinstance(found_zone, dict) else None)
+                            )
+                            ns_list = [str(x) for x in raw_ns if x] if isinstance(raw_ns, (list, tuple)) else []
+                            if not ns_list and zid:
+                                try:
+                                    from src.cloudflare.client import cf_client
+                                    zd = cf_client.request("GET", f"zones/{zid}", account_id=acc_id)
+                                    ns_list = zd.get("result", {}).get("name_servers", []) or []
+                                except Exception:
+                                    pass
+
+                            return {
+                                "domain": clean_dom,
+                                "public_ip": pub_ip,
+                                "cf_dns_ip": cf_dns_ip,
+                                "proxied": proxied_state,
+                                "profile": acc_label or acc_id,
+                                "zone_name": zname,
+                                "nameservers": ns_list,
+                                "status": "Ditemukan",
+                                "details": "",
+                            }
+                        return {
+                            "domain": clean_dom,
+                            "public_ip": pub_ip,
+                            "cf_dns_ip": "-",
+                            "proxied": None,
+                            "profile": "Tidak Ada di Profil CF",
+                            "zone_name": "-",
+                            "nameservers": [],
+                            "status": "Tidak Ditemukan",
+                            "details": err_msg or "",
+                        }
+
+                    results_ordered = [None] * len(dom_list)
+                    with ThreadPoolExecutor(max_workers=8) as pool:
+                        future_map = {pool.submit(check_one, d): i for i, d in enumerate(dom_list)}
+                        done_count = 0
+                        for fut in as_completed(future_map):
+                            with TASKS_LOCK:
+                                if TASKS.get(tid, {}).get("cancelled"):
+                                    break
+                            idx_pos = future_map[fut]
+                            res = fut.result()
+                            results_ordered[idx_pos] = res
+                            done_count += 1
+                            with TASKS_LOCK:
+                                if tid in TASKS:
+                                    TASKS[tid]["current"] = done_count
+                                    if res.get("status") == "Ditemukan":
+                                        TASKS[tid]["success"] += 1
+                                    else:
+                                        TASKS[tid]["failed"] += 1
+                                    TASKS[tid]["results"] = [r for r in results_ordered if r is not None]
+
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "completed"
+                except Exception as exc:
+                    with TASKS_LOCK:
+                        if tid in TASKS and not TASKS[tid].get("cancelled"):
+                            TASKS[tid]["status"] = "error"
+                            TASKS[tid]["error"] = str(exc)
+
+            threading.Thread(target=run_check_ip_task, args=(task_id, domains), daemon=True).start()
+            self._send_json(200, {"task_id": task_id, "total": len(domains)})
+
         elif path == "/api/pilot/task/cancel":
             tid = body.get("task_id", "")
             with TASKS_LOCK:
@@ -1344,6 +1962,18 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                     TASKS[tid]["cancelled"] = True
                     TASKS[tid]["status"] = "cancelled"
             self._send_json(200, {"success": True})
+
+        elif path == "/api/system/apply-update":
+            res = apply_system_git_update()
+            if res.get("success"):
+                self._send_json(200, res)
+                if res.get("restarting"):
+                    def _do_restart():
+                        time.sleep(1.2)
+                        os.execv(sys.executable, [sys.executable] + sys.argv)
+                    threading.Thread(target=_do_restart, daemon=True).start()
+            else:
+                self._send_json(400, res)
 
         # INDEXRADAR MODULE ROUTES
         elif path == "/api/indexradar/test-api" or (path == "/api/indexradar/balance" and self.command == "POST"):
@@ -1509,6 +2139,7 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                 self._send_error(400, "ID Akun wajib disertakan dan berupa angka valid.")
                 return
             portfolio_db.delete_account(acc_id)
+            portfolio_db.sync_to_json_cache()
             self._send_json(200, {"success": True, "message": "Akun dan domain terkait telah dihapus."})
 
         elif path == "/api/portfolio/domains/toggle-wont-renew":

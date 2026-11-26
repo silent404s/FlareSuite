@@ -1,6 +1,53 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "app_name": "FlareSuite",
-  "release_name": "Unified Cloudflare & SEO Web Hub",
-  "build_date": "2026-11-23"
+  "release_name": "FlarePilot Classic Tools & Auto-Update Guard",
+  "build_date": "26/11/2026",
+  "repo": "silent404s/FlareSuite",
+  "branch": "main",
+  "changelog": [
+    {
+      "version": "2.1.0",
+      "date": "26/11/2026",
+      "title": "FlarePilot Classic Tools, Mandatory Auto-Update & Log Update",
+      "changes": [
+        "Menambahkan fitur Bulk Subdomain (dengan Quick Prefix Generator) di tab FlarePilot.",
+        "Menambahkan fitur Ganti / Update IP Massal (auto-detect profil Cloudflare, mendukung root domain & subdomain).",
+        "Menambahkan fitur Cek IP Domain & Deteksi Akun Cloudflare (IP Publik, IP Origin CF, Proxy, Nameservers, Copy & Export CSV).",
+        "Menambahkan sistem Force-Update otomatis saat ada push/versi baru di GitHub beserta menu Log Update.",
+        "Memperbaiki tampilan tabel FlarePilot agar tidak menumpuk, menambahkan klik-langsung-copy pada chip Nameserver, dan memastikan NS Cloudflare selalu tampil.",
+        "Memperbarui tipografi nama domain di seluruh tabel menggunakan font sans-serif bersih agar mudah dibaca."
+      ]
+    },
+    {
+      "version": "2.0.2",
+      "date": "25/11/2026",
+      "title": "Domain Portfolio Compact, Format dd/mm/yyyy & Auto-Prune Akun",
+      "changes": [
+        "Merapikan tabel Domain Portfolio menjadi 1 baris ringkas dengan urutan Expired terdekat (expired lama diurutkan dari yang paling baru).",
+        "Menyeragamkan seluruh tampilan tanggal ke format dd/mm/yyyy.",
+        "Menandai otomatis domain dengan NS domaincontrol.co sebagai Parkir Registrar.",
+        "Memindahkan upload CSV Gname ke modal Kelola Akun & Sync serta mengganti seluruh popup browser standar dengan modal gelap.",
+        "Otomatis menghapus daftar domain dari cache saat akun API Cloudflare atau Registrar diputus."
+      ]
+    },
+    {
+      "version": "2.0.1",
+      "date": "24/11/2026",
+      "title": "Safe-Skip Redirect Conflict & Perbaikan Redirect Checker",
+      "changes": [
+        "Menambahkan Conflict Review Modal & Safe-Skip untuk aturan redirect Non-FlareSuite pada Single dan Bulk Redirect.",
+        "Memperbaiki Redirect Checker pada domain yang terblokir ISP/Nawala dengan fallback DoH terisolasi.",
+        "Menyelesaikan audit keamanan 3 tahap (enkripsi DPAPI kredensial, proteksi CORS/Origin, SSRF guard, dan 42 unit test)."
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "date": "23/11/2026",
+      "title": "Rilis Awal FlareSuite Unified Web Hub",
+      "changes": [
+        "Menggabungkan FlareRedirect, Redirect Checker, Domain Portfolio, FlarePilot, dan IndexRadar dalam satu antarmuka web Crimson Dark."
+      ]
+    }
+  ]
 }

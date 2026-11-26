@@ -871,3 +871,86 @@ body {
   font-size: 11px !important;
   line-height: 1.2 !important;
 }
+
+
+/* Readable sans-serif domain typography across all tables */
+.domain-text {
+  font-family: var(--font-sans) !important;
+  font-weight: 500 !important;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+  color: #f3f4f6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Click-to-copy Nameserver chip */
+.ns-chip-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-default);
+  color: #e5e7eb;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+.ns-chip-copy:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: var(--border-control-hover);
+  color: #ffffff;
+}
+.ns-chip-copy:active {
+  transform: scale(0.98);
+}
+.ns-chip-copy.copied {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #34d399;
+}
+.ns-chip-copy svg {
+  width: 11px;
+  height: 11px;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.ns-chip-copy:hover svg {
+  opacity: 1;
+}
+
+.pilot-ns-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Compact clean rows for FlarePilot table */
+.pilot-compact-table th {
+  padding: 8px 10px !important;
+  font-size: 11px !important;
+  white-space: nowrap;
+}
+.pilot-compact-table td {
+  padding: 8px 10px !important;
+  vertical-align: middle !important;
+}
+.pilot-detail-text {
+  font-size: 12px;
+  color: var(--text-muted);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pilot-detail-text.is-error {
+  color: #f87171;
+  white-space: normal;
+  line-height: 1.35;
+}

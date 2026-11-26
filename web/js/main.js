@@ -1,4 +1,4 @@
-/**
+﻿/**
  * FlareSuite Unified Web Dashboard Controller.
  * Powers FlareRedirect, FlarePilot, and IndexRadar with zero latency.
  */
@@ -929,9 +929,9 @@ function renderDomainsTable() {
         <td style="text-align: center;">
           <input type="checkbox" class="row-checkbox" data-zid="${escapeHtml(zid)}" data-name="${escapeHtml(name)}" data-acc="${escapeHtml(d.account_id || '')}" ${isChecked ? 'checked' : ''}>
         </td>
-        <td style="font-weight: 500; font-family: var(--font-mono); color: #fff;">
+        <td class="domain-text">
           <div style="display: inline-flex; align-items: center; gap: 6px;">
-            <a href="${safeHref('http://' + name)}" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: none;">${escapeHtml(name)}</a>
+            <a href="${safeHref('http://' + name)}" target="_blank" rel="noopener noreferrer" class="domain-text" style="text-decoration: none;">${escapeHtml(name)}</a>
             <button class="btn btn-sm btn-ghost btn-copy-source" data-name="${escapeHtml(name)}" title="Copy domain ${escapeHtml(name)}" style="padding: 2px 5px; height: 22px; border-radius: 4px; opacity: 0.7;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" style="width: 12px; height: 12px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
@@ -1180,7 +1180,7 @@ function renderTargetExplorerTable() {
       <tr>
         <td style="text-align: center; color: var(--text-muted);">${idx + 1}</td>
         <td>
-          <div style="font-weight: 600; color: #fff; font-family: var(--font-mono); font-size: 13px;">${escapeHtml(item.host)}</div>
+          <div class="domain-text">${escapeHtml(item.host)}</div>
           <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 2px;">${escapeHtml(item.sampleUrl)}</div>
         </td>
         <td style="text-align: center;">
@@ -1590,7 +1590,7 @@ function openForeignConflictModal(conflicts, mode = 'bulk', meta = {}) {
         <td style="text-align: center;">
           <input type="checkbox" class="foreign-conflict-cb" data-idx="${idx}" checked>
         </td>
-        <td style="font-family: var(--font-mono); font-weight: 600; color: #fff;">${escapeHtml(c.source || '')}</td>
+        <td class="domain-text">${escapeHtml(c.source || '')}</td>
         <td>${rulesHtml}</td>
         <td style="font-family: var(--font-mono); font-size: 12px; color: #34d399; word-break: break-all;">${escapeHtml(c.target || '')}</td>
       </tr>
@@ -2283,6 +2283,77 @@ function initPilotEventListeners() {
 
   // Copy NS & Export
   document.getElementById('btnPilotCopyNs')?.addEventListener('click', copyPilotNameservers);
+
+  // Open Classic FlarePilot Modals (Bulk Subdomain, Ganti IP Massal, Cek IP & Akun CF)
+  document.getElementById('btnPilotOpenSubdomains')?.addEventListener('click', () => {
+    const globalIp = document.getElementById('pilotGlobalIpInput')?.value?.trim() || '';
+    const subIp = document.getElementById('pilotSubDefaultIp');
+    if (subIp && !subIp.value.trim() && globalIp) subIp.value = globalIp;
+    document.getElementById('modalPilotSubdomains')?.classList.add('active');
+  });
+
+  document.getElementById('btnPilotOpenUpdateIp')?.addEventListener('click', () => {
+    const globalIp = document.getElementById('pilotGlobalIpInput')?.value?.trim() || '';
+    const updIp = document.getElementById('pilotUpdateIpDefault');
+    if (updIp && !updIp.value.trim() && globalIp) updIp.value = globalIp;
+    document.getElementById('modalPilotUpdateIp')?.classList.add('active');
+  });
+
+  document.getElementById('btnPilotOpenCheckIp')?.addEventListener('click', () => {
+    document.getElementById('modalPilotCheckIp')?.classList.add('active');
+  });
+
+  // Bulk Subdomain: Prefix Generator & Execution
+  document.getElementById('btnPilotSubGenerate')?.addEventListener('click', () => {
+    const prefRaw = document.getElementById('pilotSubGenPrefixes')?.value || '';
+    const rootRaw = document.getElementById('pilotSubGenRoots')?.value || '';
+    const prefixes = prefRaw.split(/[\s,;]+/).map(s => s.trim().toLowerCase().replace(/^\.+|\.+$/g, '')).filter(Boolean);
+    const roots = rootRaw.split(/[\s,;]+/).map(s => s.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0]).filter(Boolean);
+    if (!prefixes.length || !roots.length) {
+      showToast('Isi prefix dan domain induk terlebih dahulu.', 'warning');
+      return;
+    }
+    const ta = document.getElementById('pilotSubdomainsInput');
+    const existing = new Set((ta.value || '').split(/\r?\n/).map(l => l.trim().toLowerCase()).filter(Boolean));
+    let added = 0;
+    const lines = ta.value.trim() ? ta.value.trim().split(/\r?\n/) : [];
+    roots.forEach(r => {
+      prefixes.forEach(p => {
+        const sub = `${p}.${r}`;
+        if (!existing.has(sub)) {
+          existing.add(sub);
+          lines.push(sub);
+          added++;
+        }
+      });
+    });
+    ta.value = lines.join('\n');
+    showToast(`Berhasil generate ${added} subdomain.`, 'success');
+  });
+
+  document.getElementById('btnPilotSubClear')?.addEventListener('click', () => {
+    const ta = document.getElementById('pilotSubdomainsInput');
+    if (ta) ta.value = '';
+    const tbody = document.getElementById('pilotSubResultsBody');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">Hasil pembuatan subdomain akan muncul di sini.</td></tr>';
+  });
+
+  document.getElementById('btnPilotRunSubdomains')?.addEventListener('click', runPilotBulkSubdomains);
+
+  // Bulk Update IP
+  document.getElementById('btnPilotUpdateIpClear')?.addEventListener('click', () => {
+    const ta = document.getElementById('pilotUpdateIpInput');
+    if (ta) ta.value = '';
+    const tbody = document.getElementById('pilotUpdateIpResultsBody');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">Hasil perubahan IP akan muncul di sini.</td></tr>';
+  });
+
+  document.getElementById('btnPilotRunUpdateIp')?.addEventListener('click', runPilotBulkUpdateIp);
+
+  // Cek IP & Akun CF
+  document.getElementById('btnPilotRunCheckIp')?.addEventListener('click', runPilotCheckIp);
+  document.getElementById('btnPilotCheckIpCopy')?.addEventListener('click', copyPilotCheckIpResults);
+  document.getElementById('btnPilotCheckIpExport')?.addEventListener('click', exportPilotCheckIpCsv);
   document.getElementById('btnPilotExportResults')?.addEventListener('click', exportPilotResultsCsv);
   document.getElementById('btnPilotCancelTask')?.addEventListener('click', cancelPilotTask);
 }
@@ -2390,36 +2461,42 @@ function renderPilotQueueTable() {
     }
 
     const ipDisplay = item.ip ?
-      `<span style="font-family: var(--font-mono); font-size: 12px; color: var(--brand); font-weight: 600;">${escapeHtml(item.ip)}</span>` :
+      `<span style="font-family: var(--font-sans); font-size: 12.5px; color: #e5e7eb; font-weight: 500;">${escapeHtml(item.ip)}</span>` :
       `<span style="color: #f87171; font-size: 11px; font-style: italic;">Belum diatur</span>`;
 
-    const nsDisplay = (item.nameservers && item.nameservers.length > 0) ?
-      item.nameservers.slice(0, 2).map(n => `<span class="ns-chip">${escapeHtml(n)}</span>`).join('') :
-      `<span style="color: var(--text-muted); font-size: 11px;">${escapeHtml(item.detail || '-')}</span>`;
+    const proxyDotTitle = item.proxied ? 'Cloudflare Proxy: ON (Proxied)' : 'Cloudflare Proxy: OFF (DNS Only)';
+    const proxyDotHtml = `<span class="status-dot ${item.proxied ? 'redirect' : 'neutral'}" title="${proxyDotTitle}" style="flex-shrink: 0;"></span>`;
+
+    const isFail = (item.status === 'Failed' || item.status === 'failed' || item.status === 'error');
+    const nsList = (item.nameservers && item.nameservers.length > 0) ? item.nameservers.slice(0, 2) : [];
+    const copyIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    const nsDisplay = nsList.length > 0
+      ? `<div class="pilot-ns-wrap">${nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" onclick="copyPilotNsChip(this)" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')}</div>`
+      : `<span style="color: var(--text-muted); font-size: 12px;">-</span>`;
+
+    const detailDisplay = item.detail
+      ? `<div class="pilot-detail-text ${isFail ? 'is-error' : ''}" title="${escapeHtml(item.detail)}">${escapeHtml(item.detail)}</div>`
+      : `<span style="color: var(--text-muted); font-size: 12px;">-</span>`;
 
     html += `
       <tr>
-        <td style="text-align: center; color: var(--text-muted); font-size: 11px;">${idx + 1}</td>
+        <td style="text-align: center; color: var(--text-muted); font-size: 12px;">${idx + 1}</td>
         <td>
-          <span style="font-weight: 600; font-family: var(--font-mono); font-size: 13px; color: #fff;">${escapeHtml(item.domain)}</span>
+          <span class="domain-text">${escapeHtml(item.domain)}</span>
         </td>
         <td>
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            ${proxyDotHtml}
             ${ipDisplay}
-            <button class="btn btn-sm btn-ghost" style="padding: 1px 6px; font-size: 11px;" onclick="editPilotQueueIp(${idx})" title="Edit IP domain ini">
+            <button class="btn btn-sm btn-ghost" style="padding: 1px 5px; font-size: 11px; margin-left: auto;" onclick="editPilotQueueIp(${idx})" title="Edit IP domain ini">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
             </button>
           </div>
         </td>
-        <td style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(item.profile || 'auto')}</td>
-        <td style="text-align: center;">
-          <span class="status-indicator">
-            <span class="status-dot ${item.proxied ? 'redirect' : 'neutral'}"></span>
-            <span class="status-text ${item.proxied ? 'redirect' : 'neutral'}">${item.proxied ? 'Proxied' : 'DNS Only'}</span>
-          </span>
-        </td>
-        <td>${statusBadge}</td>
+        <td style="font-size: 12px; color: var(--text-secondary); white-space: nowrap;">${escapeHtml(item.profile || 'auto')}</td>
+        <td style="white-space: nowrap;">${statusBadge}</td>
         <td>${nsDisplay}</td>
+        <td>${detailDisplay}</td>
         <td style="text-align: right;">
           <button class="btn btn-sm btn-danger" style="padding: 2px 6px;" onclick="removePilotQueueItem(${idx})" title="Hapus dari antrian">
             <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
@@ -2432,6 +2509,16 @@ function renderPilotQueueTable() {
   if (tbody) tbody.innerHTML = html;
   if (btnCopyNs) btnCopyNs.disabled = !hasAnyResult;
   if (btnExport) btnExport.disabled = !hasAnyResult;
+}
+
+function copyPilotNsChip(btn) {
+  const ns = btn?.getAttribute('data-ns');
+  if (!ns) return;
+  copyTextToClipboard(ns).then(() => {
+    btn.classList.add('copied');
+    showToast(`Nameserver disalin: ${ns}`, 'success');
+    setTimeout(() => btn.classList.remove('copied'), 1200);
+  });
 }
 
 function editPilotQueueIp(index) {
@@ -3031,7 +3118,7 @@ function renderRadarTable(results) {
     html += `
       <tr>
         <td style="color: var(--text-muted);">${r.id}</td>
-        <td style="font-weight: 500; font-family: var(--font-mono); color: #fff;">${escapeHtml(r.domain)}</td>
+        <td class="domain-text">${escapeHtml(r.domain)}</td>
         <td>${badge}</td>
         <td style="font-family: var(--font-mono); font-size: 12px;">${escapeHtml(r.pages || '-')}</td>
         <td style="font-size: 12px; color: var(--text-subtle);">${escapeHtml(r.details || '')}</td>
@@ -3208,17 +3295,7 @@ function renderAccountsList(accounts, currentProfile) {
   container.querySelectorAll('.btn-action-del-acc').forEach(btn => {
     btn.addEventListener('click', () => {
       const pName = btn.getAttribute('data-name');
-      showActionConfirmation({
-        title: 'Hapus Profil Akun Cloudflare',
-        summary: `Hapus profil akun Cloudflare <strong>${escapeHtml(pName)}</strong> dari FlareSuite?`,
-        details: [`Akun: ${pName}`],
-        warning: 'Kredensial lokal akan dihapus dari sesi & config.json (domain di Cloudflare tidak terpengaruh).',
-        confirmText: 'Ya, Hapus Akun',
-        confirmClass: 'btn-danger',
-        onConfirm: async () => {
-          await deleteAccount(pName);
-        },
-      });
+      deleteAccount(pName);
     });
   });
 }
@@ -3371,8 +3448,16 @@ async function deleteAccount(profileName) {
         });
         const data = await res.json();
         if (res.ok) {
-          showToast(`Profil '${profileName}' berhasil dihapus.`, 'info');
+          const rm = data.removed_domains || 0;
+          showToast(
+            rm > 0
+              ? `Profil '${profileName}' dihapus & ${rm} domain terkait dibersihkan dari daftar.`
+              : `Profil '${profileName}' berhasil dihapus.`,
+            'info'
+          );
+          if (state.selectedZoneIds) state.selectedZoneIds.clear();
           loadAccountsAndSettings();
+          loadCachedDomains();
           initAppHeader();
         } else {
           showToast(data.error || 'Gagal menghapus profil', 'error');
@@ -3807,8 +3892,8 @@ function renderCheckerTable(results) {
     html += `
       <tr>
         <td style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">${r.id}</td>
-        <td style="font-weight: 500; font-family: var(--font-mono); color: #fff;">
-          <a href="${safeHref(r.input.startsWith('http') ? r.input : 'http://' + r.input)}" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: none;">${escapeHtml(r.input)}</a>
+        <td class="domain-text">
+          <a href="${safeHref(r.input.startsWith('http') ? r.input : 'http://' + r.input)}" target="_blank" rel="noopener noreferrer" class="domain-text" style="text-decoration: none;">${escapeHtml(r.input)}</a>
         </td>
         <td>${initBadge}</td>
         <td>${finalBadge}</td>
@@ -4696,7 +4781,7 @@ function renderPortfolioDomainsTable(data) {
           </button>
         </td>
         <td>
-          <span style="font-family: var(--font-mono); font-weight: 600; font-size: 12.5px; color: #fff;" title="${escapeHtml([d.tags, d.notes].filter(Boolean).join(' — '))}">${escapeHtml(d.domain)}</span>${dropTag}
+          <span class="domain-text" title="${escapeHtml([d.tags, d.notes].filter(Boolean).join(' — '))}">${escapeHtml(d.domain)}</span>${dropTag}
         </td>
         <td>${regBadge}</td>
         <td style="font-family: var(--font-mono); font-size: 12px;">
@@ -5517,4 +5602,547 @@ async function runPortfolioBulkSearch() {
   }
 }
 
+
+
+
+// ==========================================
+// FLAREPILOT CLASSIC TOOLS:
+// 1. Bulk Subdomain, 2. Bulk Update IP, 3. Cek IP & Akun CF
+// ==========================================
+function _parsePilotDomainIpLines(rawText, defaultIp) {
+  const lines = (rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const items = [];
+  const seen = new Set();
+  for (const line of lines) {
+    const parts = line.split(/[,\t; ]+/).map(s => s.trim()).filter(Boolean);
+    if (!parts.length) continue;
+    let host = parts[0].toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+    if (!host || !host.includes('.')) continue;
+    const ip = parts[1] || defaultIp || '';
+    const key = `${host}|${ip}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ domain: host, subdomain: host, ip });
+  }
+  return items;
+}
+
+function _pollPilotToolTask(taskId, { onProgress, onDone, onError }) {
+  const timer = setInterval(async () => {
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (onProgress) onProgress(data);
+      if (data.status === 'completed' || data.status === 'cancelled' || data.status === 'error') {
+        clearInterval(timer);
+        if (data.status === 'error') {
+          if (onError) onError(data.error || 'Terjadi kesalahan saat memproses.');
+        } else {
+          if (onDone) onDone(data);
+        }
+      }
+    } catch (err) {
+      clearInterval(timer);
+      if (onError) onError(err.message || 'Gagal membaca status proses.');
+    }
+  }, 650);
+}
+
+async function runPilotBulkSubdomains() {
+  const raw = document.getElementById('pilotSubdomainsInput')?.value || '';
+  const defaultIp = document.getElementById('pilotSubDefaultIp')?.value?.trim() || '';
+  const proxied = !!document.getElementById('pilotSubProxied')?.checked;
+  const items = _parsePilotDomainIpLines(raw, defaultIp);
+  if (!items.length) {
+    showToast('Masukkan minimal satu subdomain yang valid.', 'warning');
+    return;
+  }
+  const missingIp = items.find(i => !i.ip);
+  if (missingIp) {
+    showToast(`IPv4 belum diisi untuk ${missingIp.subdomain}. Isi Target IPv4 Default atau sertakan IP per baris.`, 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnPilotRunSubdomains');
+  const progBox = document.getElementById('pilotSubProgressBox');
+  const progLabel = document.getElementById('pilotSubProgressLabel');
+  const progCount = document.getElementById('pilotSubProgressCount');
+  const progBar = document.getElementById('pilotSubProgressBar');
+  const tbody = document.getElementById('pilotSubResultsBody');
+
+  if (btn) btn.disabled = true;
+  if (progBox) progBox.style.display = 'block';
+  if (progLabel) progLabel.textContent = 'Membuat DNS A-Record subdomain...';
+  if (progCount) progCount.textContent = `0 / ${items.length}`;
+  if (progBar) progBar.style.width = '0%';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:20px;">Memproses...</td></tr>';
+
+  try {
+    const res = await fetch('/api/pilot/subdomains', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, default_ip: defaultIp, proxied })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal memulai proses subdomain');
+
+    const renderRows = (results) => {
+      if (!tbody || !results) return;
+      tbody.innerHTML = results.map((r, i) => {
+        const ok = r.status === 'Success';
+        const stBadge = ok
+          ? '<span class="status-indicator"><span class="status-dot ok"></span><span class="status-text ok">Sukses</span></span>'
+          : '<span class="status-indicator"><span class="status-dot error"></span><span class="status-text error">Gagal</span></span>';
+        return `
+          <tr>
+            <td style="text-align:center; color:var(--text-muted); font-size:12px;">${i + 1}</td>
+            <td><span class="domain-text">${escapeHtml(r.subdomain)}</span></td>
+            <td style="font-size:12px; color:var(--text-secondary);">${escapeHtml(r.profile || '-')}</td>
+            <td style="font-size:12px; color:#e5e7eb;">${escapeHtml(r.ip || '-')}</td>
+            <td>${stBadge}</td>
+            <td><div class="pilot-detail-text ${ok ? '' : 'is-error'}" title="${escapeHtml(r.details || '')}">${escapeHtml(r.details || '-')}</div></td>
+          </tr>`;
+      }).join('');
+    };
+
+    _pollPilotToolTask(data.task_id, {
+      onProgress: (t) => {
+        const pct = t.total ? Math.round((t.current / t.total) * 100) : 0;
+        if (progCount) progCount.textContent = `${t.current} / ${t.total} (${pct}%)`;
+        if (progBar) progBar.style.width = `${pct}%`;
+        if (t.results && t.results.length) renderRows(t.results);
+      },
+      onDone: (t) => {
+        if (btn) btn.disabled = false;
+        if (progLabel) progLabel.textContent = `Selesai — Sukses: ${t.success}, Gagal: ${t.failed}`;
+        renderRows(t.results || []);
+        showToast(`Bulk Subdomain selesai (${t.success} sukses, ${t.failed} gagal).`, t.failed ? 'warning' : 'success');
+      },
+      onError: (msg) => {
+        if (btn) btn.disabled = false;
+        showToast(msg, 'error');
+      }
+    });
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    showToast(err.message || 'Gagal memproses subdomain.', 'error');
+  }
+}
+
+async function runPilotBulkUpdateIp() {
+  const raw = document.getElementById('pilotUpdateIpInput')?.value || '';
+  const defaultIp = document.getElementById('pilotUpdateIpDefault')?.value?.trim() || '';
+  const proxied = !!document.getElementById('pilotUpdateIpProxied')?.checked;
+  const updateWww = !!document.getElementById('pilotUpdateIpWww')?.checked;
+  const items = _parsePilotDomainIpLines(raw, defaultIp);
+  if (!items.length) {
+    showToast('Masukkan minimal satu domain atau subdomain.', 'warning');
+    return;
+  }
+  const missingIp = items.find(i => !i.ip);
+  if (missingIp) {
+    showToast(`Target IPv4 baru belum diisi untuk ${missingIp.domain}.`, 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnPilotRunUpdateIp');
+  const progBox = document.getElementById('pilotUpdateIpProgressBox');
+  const progLabel = document.getElementById('pilotUpdateIpProgressLabel');
+  const progCount = document.getElementById('pilotUpdateIpProgressCount');
+  const progBar = document.getElementById('pilotUpdateIpProgressBar');
+  const tbody = document.getElementById('pilotUpdateIpResultsBody');
+
+  if (btn) btn.disabled = true;
+  if (progBox) progBox.style.display = 'block';
+  if (progLabel) progLabel.textContent = 'Memperbarui IPv4 di Cloudflare...';
+  if (progCount) progCount.textContent = `0 / ${items.length}`;
+  if (progBar) progBar.style.width = '0%';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">Memproses...</td></tr>';
+
+  try {
+    const res = await fetch('/api/pilot/update-ip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, default_ip: defaultIp, proxied, update_www: updateWww })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal memulai update IP');
+
+    const renderRows = (results) => {
+      if (!tbody || !results) return;
+      tbody.innerHTML = results.map((r, i) => {
+        const ok = r.status === 'Success';
+        const stBadge = ok
+          ? '<span class="status-indicator"><span class="status-dot ok"></span><span class="status-text ok">Sukses</span></span>'
+          : '<span class="status-indicator"><span class="status-dot error"></span><span class="status-text error">Gagal</span></span>';
+        return `
+          <tr>
+            <td style="text-align:center; color:var(--text-muted); font-size:12px;">${i + 1}</td>
+            <td><span class="domain-text">${escapeHtml(r.domain)}</span></td>
+            <td style="font-size:12px; color:var(--text-secondary);">${escapeHtml(r.profile || '-')}</td>
+            <td style="font-size:12px; color:var(--text-muted);">${escapeHtml(r.old_ip || '-')}</td>
+            <td style="font-size:12px; color:#34d399; font-weight:500;">${escapeHtml(r.new_ip || '-')}</td>
+            <td>${stBadge}</td>
+            <td><div class="pilot-detail-text ${ok ? '' : 'is-error'}" title="${escapeHtml(r.details || '')}">${escapeHtml(r.details || '-')}</div></td>
+          </tr>`;
+      }).join('');
+    };
+
+    _pollPilotToolTask(data.task_id, {
+      onProgress: (t) => {
+        const pct = t.total ? Math.round((t.current / t.total) * 100) : 0;
+        if (progCount) progCount.textContent = `${t.current} / ${t.total} (${pct}%)`;
+        if (progBar) progBar.style.width = `${pct}%`;
+        if (t.results && t.results.length) renderRows(t.results);
+      },
+      onDone: (t) => {
+        if (btn) btn.disabled = false;
+        if (progLabel) progLabel.textContent = `Selesai — Sukses: ${t.success}, Gagal: ${t.failed}`;
+        renderRows(t.results || []);
+        showToast(`Update IP selesai (${t.success} sukses, ${t.failed} gagal).`, t.failed ? 'warning' : 'success');
+      },
+      onError: (msg) => {
+        if (btn) btn.disabled = false;
+        showToast(msg, 'error');
+      }
+    });
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    showToast(err.message || 'Gagal memperbarui IP.', 'error');
+  }
+}
+
+let _lastPilotCheckIpResults = [];
+
+async function runPilotCheckIp() {
+  const raw = document.getElementById('pilotCheckIpInput')?.value || '';
+  const domains = [...new Set(
+    raw.split(/\r?\n/)
+      .map(l => l.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split(':')[0])
+      .filter(d => d && d.includes('.'))
+  )];
+  if (!domains.length) {
+    showToast('Masukkan minimal satu domain yang valid.', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnPilotRunCheckIp');
+  const btnCopy = document.getElementById('btnPilotCheckIpCopy');
+  const btnExp = document.getElementById('btnPilotCheckIpExport');
+  const progBox = document.getElementById('pilotCheckIpProgressBox');
+  const progLabel = document.getElementById('pilotCheckIpProgressLabel');
+  const progCount = document.getElementById('pilotCheckIpProgressCount');
+  const progBar = document.getElementById('pilotCheckIpProgressBar');
+  const tbody = document.getElementById('pilotCheckIpResultsBody');
+
+  _lastPilotCheckIpResults = [];
+  if (btn) btn.disabled = true;
+  if (btnCopy) btnCopy.disabled = true;
+  if (btnExp) btnExp.disabled = true;
+  if (progBox) progBox.style.display = 'block';
+  if (progLabel) progLabel.textContent = 'Mengecek IP Publik & profil Cloudflare...';
+  if (progCount) progCount.textContent = `0 / ${domains.length}`;
+  if (progBar) progBar.style.width = '0%';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">Memeriksa...</td></tr>';
+
+  try {
+    const res = await fetch('/api/pilot/check-ip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domains })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal memulai pengecekan IP');
+
+    const copyIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+
+    const renderRows = (results) => {
+      _lastPilotCheckIpResults = results || [];
+      if (!tbody) return;
+      tbody.innerHTML = _lastPilotCheckIpResults.map((r, i) => {
+        const found = r.status === 'Ditemukan';
+        const stBadge = found
+          ? '<span class="status-indicator"><span class="status-dot ok"></span><span class="status-text ok">Di CF</span></span>'
+          : '<span class="status-indicator"><span class="status-dot neutral"></span><span class="status-text neutral">Tidak di CF</span></span>';
+        const proxyDot = r.proxied === true
+          ? '<span class="status-dot redirect" title="Cloudflare Proxy: ON" style="margin-right:5px;"></span>'
+          : (r.proxied === false ? '<span class="status-dot neutral" title="DNS Only (Proxy OFF)" style="margin-right:5px;"></span>' : '');
+        const nsList = (r.nameservers || []).slice(0, 2);
+        const nsHtml = nsList.length
+          ? `<div class="pilot-ns-wrap">${nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" onclick="copyPilotNsChip(this)" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')}</div>`
+          : '<span style="color:var(--text-muted); font-size:12px;">-</span>';
+        return `
+          <tr>
+            <td style="text-align:center; color:var(--text-muted); font-size:12px;">${i + 1}</td>
+            <td><span class="domain-text">${escapeHtml(r.domain)}</span></td>
+            <td style="font-size:12px; color:var(--text-secondary);">${escapeHtml(r.public_ip || '-')}</td>
+            <td style="font-size:12px; color:#e5e7eb; white-space:nowrap;">${proxyDot}${escapeHtml(r.cf_dns_ip || '-')}</td>
+            <td style="font-size:12px; color:${found ? '#34d399' : 'var(--text-muted)'}; font-weight:${found ? '500' : '400'};">${escapeHtml(r.profile || '-')}</td>
+            <td>${nsHtml}</td>
+            <td style="white-space:nowrap;">${stBadge}</td>
+          </tr>`;
+      }).join('');
+    };
+
+    _pollPilotToolTask(data.task_id, {
+      onProgress: (t) => {
+        const pct = t.total ? Math.round((t.current / t.total) * 100) : 0;
+        if (progCount) progCount.textContent = `${t.current} / ${t.total} (${pct}%)`;
+        if (progBar) progBar.style.width = `${pct}%`;
+        if (t.results && t.results.length) renderRows(t.results);
+      },
+      onDone: (t) => {
+        if (btn) btn.disabled = false;
+        renderRows(t.results || []);
+        if (btnCopy) btnCopy.disabled = _lastPilotCheckIpResults.length === 0;
+        if (btnExp) btnExp.disabled = _lastPilotCheckIpResults.length === 0;
+        if (progLabel) progLabel.textContent = `Selesai — Ditemukan di CF: ${t.success}, Tidak ditemukan: ${t.failed}`;
+        showToast(`Cek IP selesai (${t.success} ditemukan di CF).`, 'success');
+      },
+      onError: (msg) => {
+        if (btn) btn.disabled = false;
+        showToast(msg, 'error');
+      }
+    });
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    showToast(err.message || 'Gagal mengecek IP.', 'error');
+  }
+}
+
+function copyPilotCheckIpResults() {
+  if (!_lastPilotCheckIpResults.length) return;
+  const lines = _lastPilotCheckIpResults.map(r =>
+    `${r.domain}\t${r.public_ip}\t${r.cf_dns_ip}\t${r.profile}\t${(r.nameservers || []).join(', ')}`
+  );
+  copyTextToClipboard(lines.join('\n')).then(() => {
+    showToast(`${_lastPilotCheckIpResults.length} baris hasil Cek IP berhasil disalin.`, 'success');
+  });
+}
+
+function exportPilotCheckIpCsv() {
+  if (!_lastPilotCheckIpResults.length) return;
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const header = ['Domain', 'IP Publik', 'IP Origin (CF)', 'Proxy', 'Profil Akun CF', 'Nameservers', 'Status'].join(',');
+  const rows = _lastPilotCheckIpResults.map(r => [
+    esc(r.domain),
+    esc(r.public_ip),
+    esc(r.cf_dns_ip),
+    esc(r.proxied === true ? 'ON' : (r.proxied === false ? 'OFF' : '-')),
+    esc(r.profile),
+    esc((r.nameservers || []).join('; ')),
+    esc(r.status)
+  ].join(','));
+  const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `flaresuite-check-ip.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+
+// ==========================================
+// SYSTEM AUTO-UPDATE GUARD & LOG UPDATE TAB
+// ==========================================
+let _lastUpdateStatusData = null;
+
+async function fetchSystemUpdateStatus(force = false) {
+  try {
+    const res = await fetch(`/api/system/update-status${force ? '?force=1' : ''}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    _lastUpdateStatusData = data;
+    renderSystemUpdateUi(data);
+    if (data.update_required) {
+      showForceUpdateModal(data);
+    }
+    return data;
+  } catch (err) {
+    return null;
+  }
+}
+
+function renderSystemUpdateUi(data) {
+  if (!data) return;
+  const verBadge = document.getElementById('appVersionBadge');
+  if (verBadge) verBadge.textContent = `v${data.local_version || '2.1.0'}`;
+
+  const logLocalVer = document.getElementById('logLocalVersionBadge');
+  if (logLocalVer) logLocalVer.textContent = `v${data.local_version || '2.1.0'}`;
+
+  const statusBadge = document.getElementById('logUpdateStatusBadge');
+  const btnApplyLog = document.getElementById('btnApplyUpdateFromLog');
+  if (statusBadge) {
+    if (data.update_required) {
+      statusBadge.className = 'badge badge-danger';
+      statusBadge.textContent = `Update Tersedia (v${data.remote_version})`;
+      if (btnApplyLog) btnApplyLog.style.display = 'inline-flex';
+    } else if (data.check_error) {
+      statusBadge.className = 'badge badge-warning';
+      statusBadge.textContent = 'Offline / Gagal Cek GitHub';
+      if (btnApplyLog) btnApplyLog.style.display = 'none';
+    } else {
+      statusBadge.className = 'badge badge-success';
+      statusBadge.textContent = 'Versi Terbaru';
+      if (btnApplyLog) btnApplyLog.style.display = 'none';
+    }
+  }
+
+  const metaEl = document.getElementById('logUpdateMeta');
+  if (metaEl) {
+    metaEl.textContent = `Repo: ${data.repo} (${data.branch}) • Commit lokal: ${data.local_sha || '-'} • GitHub: ${data.remote_sha || '-'} • Dicek: ${data.checked_at || '-'}`;
+  }
+
+  const timeline = document.getElementById('changelogTimelineContainer');
+  if (timeline) {
+    const list = (data.changelog && data.changelog.length) ? data.changelog : (data.remote_changelog || []);
+    if (!list.length) {
+      timeline.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">Belum ada catatan perubahan.</div>';
+    } else {
+      timeline.innerHTML = list.map((entry, idx) => `
+        <div style="background: rgba(255,255,255,0.025); border: 1px solid ${idx === 0 ? 'rgba(139,0,0,0.45)' : 'var(--border-subtle)'}; border-radius: 6px; padding: 12px 14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+            <div style="font-size:13.5px; font-weight:600; color:#fff;">
+              <span class="badge ${idx === 0 ? 'badge-danger' : 'badge-neutral'}" style="margin-right:6px;">v${escapeHtml(entry.version)}</span>
+              ${escapeHtml(entry.title || '')}
+            </div>
+            <span style="font-size:11.5px; color:var(--text-muted); white-space:nowrap;">${escapeHtml(entry.date || '')}</span>
+          </div>
+          <ul style="margin: 6px 0 0 18px; padding: 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55;">
+            ${(entry.changes || []).map(ch => `<li style="margin-bottom:3px;">${escapeHtml(ch)}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+    }
+  }
+
+  const commitsEl = document.getElementById('gitCommitsContainer');
+  if (commitsEl) {
+    const commits = data.git_commits || [];
+    if (!commits.length) {
+      commitsEl.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">Riwayat commit Git tidak tersedia.</div>';
+    } else {
+      commitsEl.innerHTML = commits.map(c => `
+        <div style="display:flex; align-items:flex-start; gap:8px; padding:7px 9px; background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); border-radius:5px; font-size:12px;">
+          <span style="font-family:var(--font-mono); font-size:11px; color:#f87171; background:rgba(139,0,0,0.2); padding:1px 6px; border-radius:3px; flex-shrink:0;">${escapeHtml(c.hash)}</span>
+          <div style="flex:1; min-width:0; color:#e5e7eb; line-height:1.35;">${escapeHtml(c.message)}</div>
+          <span style="font-size:11px; color:var(--text-muted); flex-shrink:0;">${escapeHtml(c.date)}</span>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function showForceUpdateModal(data) {
+  const modal = document.getElementById('modalForceUpdate');
+  if (!modal) return;
+  const localEl = document.getElementById('forceUpdateLocalVer');
+  const remoteEl = document.getElementById('forceUpdateRemoteVer');
+  const boxEl = document.getElementById('forceUpdateChangelogBox');
+
+  if (localEl) localEl.textContent = `v${data.local_version || '-'} (${data.local_sha || '-'})`;
+  if (remoteEl) remoteEl.textContent = `v${data.remote_version || '-'} (${data.remote_sha || '-'})`;
+
+  if (boxEl) {
+    const remoteList = data.remote_changelog || [];
+    const latest = remoteList[0];
+    let html = '';
+    if (data.remote_commit_msg) {
+      html += `<div style="margin-bottom:8px; color:#fff;"><strong>Commit Terbaru (${escapeHtml(data.remote_commit_date || '')}):</strong> ${escapeHtml(data.remote_commit_msg)}</div>`;
+    }
+    if (latest && latest.changes && latest.changes.length) {
+      html += `<div style="font-weight:600; color:#e5e7eb; margin-bottom:4px;">v${escapeHtml(latest.version)} — ${escapeHtml(latest.title || '')}</div>`;
+      html += `<ul style="margin:0 0 0 18px; padding:0;">${latest.changes.map(c => `<li style="margin-bottom:3px;">${escapeHtml(c)}</li>`).join('')}</ul>`;
+    }
+    boxEl.innerHTML = html || 'Pembaruan terbaru tersedia di repositori GitHub.';
+  }
+
+  modal.classList.add('active');
+}
+
+async function triggerSystemGitUpdate(btnEl) {
+  const statusBox = document.getElementById('forceUpdateStatusMsg');
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Menarik update dari GitHub...';
+  }
+  if (statusBox) {
+    statusBox.style.display = 'block';
+    statusBox.style.background = 'rgba(245, 158, 11, 0.12)';
+    statusBox.style.color = '#fbbf24';
+    statusBox.textContent = 'Menjalankan git pull origin main... Mohon tunggu.';
+  }
+
+  try {
+    const res = await fetch('/api/system/apply-update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Gagal menarik update.');
+    }
+    if (statusBox) {
+      statusBox.style.background = 'rgba(52, 211, 153, 0.12)';
+      statusBox.style.color = '#34d399';
+      statusBox.textContent = `Update berhasil ke v${data.new_version || ''}! Server sedang restart, halaman akan dimuat ulang otomatis...`;
+    }
+    showToast('Update berhasil! Memuat ulang FlareSuite...', 'success');
+    setTimeout(() => window.location.reload(), 3200);
+  } catch (err) {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = 'Coba Update Lagi';
+    }
+    if (statusBox) {
+      statusBox.style.background = 'rgba(239, 68, 68, 0.14)';
+      statusBox.style.color = '#f87171';
+      statusBox.textContent = err.message || 'Gagal melakukan update otomatis.';
+    }
+    showToast(err.message || 'Gagal melakukan update otomatis.', 'error');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Prevent closing Force-Update modal via Escape key or backdrop click
+  document.addEventListener('keydown', (e) => {
+    const forceModal = document.getElementById('modalForceUpdate');
+    if (e.key === 'Escape' && forceModal && forceModal.classList.contains('active')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+
+  document.getElementById('appVersionBadge')?.addEventListener('click', () => {
+    document.getElementById('navTabChangelog')?.click();
+  });
+
+  document.getElementById('btnCheckUpdateNow')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btnCheckUpdateNow');
+    if (btn) { btn.disabled = true; btn.textContent = 'Mengecek...'; }
+    const res = await fetchSystemUpdateStatus(true);
+    if (btn) { btn.disabled = false; btn.textContent = 'Cek Update Sekarang'; }
+    if (res && !res.update_required && !res.check_error) {
+      showToast(`FlareSuite sudah menggunakan versi terbaru (v${res.local_version}).`, 'success');
+    } else if (res && res.check_error) {
+      showToast(res.check_error, 'warning');
+    }
+  });
+
+  document.getElementById('btnApplyUpdateFromLog')?.addEventListener('click', (e) => {
+    triggerSystemGitUpdate(e.currentTarget);
+  });
+
+  document.getElementById('btnForceUpdateNow')?.addEventListener('click', (e) => {
+    triggerSystemGitUpdate(e.currentTarget);
+  });
+
+  // Initial check on load + periodic check every 5 minutes
+  fetchSystemUpdateStatus(false);
+  setInterval(() => fetchSystemUpdateStatus(true), 5 * 60 * 1000);
+});
 
