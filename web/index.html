@@ -741,8 +741,7 @@
                   <input type="checkbox" id="pfSelectAllCheckbox" title="Pilih semua di halaman ini">
                 </th>
                 <th style="width: 44px; text-align: center;">No</th>
-                <th style="width: 44px; text-align: center;">Copy</th>
-                <th style="min-width: 220px;">Domain</th>
+                <th style="min-width: 220px;">Domain <span style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span></th>
                 <th style="min-width: 170px;">Registrar &amp; Akun</th>
                 <th style="min-width: 210px;">Expired (Sisa Hari)</th>
                 <th style="min-width: 175px;">NS (CF / Parkir)</th>
@@ -750,7 +749,7 @@
             </thead>
             <tbody id="tbodyPortfolioDomains">
               <tr>
-                <td colspan="7" style="text-align: center; padding: 32px; color: var(--text-muted);">
+                <td colspan="6" style="text-align: center; padding: 32px; color: var(--text-muted);">
                   Memuat data portofolio domain...
                 </td>
               </tr>
@@ -2226,6 +2225,42 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- FLAREREDIRECT: BULK REDIRECT REPORT MODAL  -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalBulkRedirectReport">
+    <div class="modal-content" style="max-width: 860px; width: 95%;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-default);">
+        <h3 style="font-size: 15px; font-weight: 600; color: #fff;">Laporan Bulk Redirect — Domain Gagal / Tidak Ada di Akun CF</h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 18px; max-height: 75vh; overflow-y: auto;">
+        <div id="bulkReportSummaryBar" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;"></div>
+        <div class="table-container" style="max-height: 360px; overflow-y: auto;">
+          <table class="table pilot-compact-table">
+            <thead>
+              <tr>
+                <th style="width: 34px; text-align: center;">No</th>
+                <th>Domain</th>
+                <th>Target Tujuan</th>
+                <th style="width: 145px;">Status</th>
+                <th>Keterangan / Alasan</th>
+              </tr>
+            </thead>
+            <tbody id="bulkReportTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer" style="border-top: 1px solid var(--border-default); justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-sm btn-primary" id="btnBulkReportCopyNotFound">Copy Domain Tidak Ada di CF</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btnBulkReportCopyAllFailed">Copy Semua Domain Gagal</button>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost modal-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- MANDATORY FORCE-UPDATE BLOCKING MODAL      -->
   <!-- ========================================== -->
   <div class="modal-overlay" id="modalForceUpdate" style="z-index: 99999; background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(4px);">
@@ -2237,12 +2272,12 @@
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" x2="12" y1="15" y2="3" />
           </svg>
-          <span>Pembaruan Wajib Tersedia (GitHub)</span>
+          <span id="forceUpdateModalTitle">Pembaruan Tersedia (GitHub)</span>
         </h3>
       </div>
       <div class="modal-body" style="padding: 18px;">
-        <div style="font-size: 13px; color: #e5e7eb; line-height: 1.55; margin-bottom: 12px;">
-          Terdapat push / versi terbaru <strong>FlareSuite</strong> di GitHub. Untuk menjaga kestabilan dan keseragaman fitur, Anda wajib memperbarui script sebelum melanjutkan.
+        <div id="forceUpdateDescText" style="font-size: 13px; color: #e5e7eb; line-height: 1.55; margin-bottom: 12px;">
+          Terdapat versi terbaru <strong>FlareSuite</strong> di GitHub. Disarankan untuk memperbarui agar mendapatkan fitur &amp; perbaikan terbaru.
         </div>
         <div id="forceUpdateVersionCompare" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
           <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px;">
@@ -2260,7 +2295,8 @@
         <div id="forceUpdateStatusMsg" style="display: none; margin-top: 12px; font-size: 12px; padding: 8px 12px; border-radius: 6px;"></div>
       </div>
       <div class="modal-footer" style="border-top: 1px solid var(--border-default); justify-content: flex-end; gap: 10px;">
-        <button type="button" class="btn btn-primary" id="btnForceUpdateNow" style="width: 100%; justify-content: center;">Update Sekarang &amp; Restart</button>
+        <button type="button" class="btn btn-ghost" id="btnForceUpdateLater" style="display: none;">Nanti Saja (Ingatkan 2 Jam Lagi)</button>
+        <button type="button" class="btn btn-primary" id="btnForceUpdateNow">Update Sekarang &amp; Restart</button>
       </div>
     </div>
   </div>

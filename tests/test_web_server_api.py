@@ -86,3 +86,52 @@ def test_checker_single_blocks_ssrf(live_server_port):
 @pytest.mark.parametrize("raw_val", ["=SUM(A1:A2)", "+1+1", "-2", "@CMD", "\tfoo"])
 def test_csv_safe_neutralizes_formula_injection(raw_val):
     assert _csv_safe(raw_val).startswith("'")
+
+
+def test_csp_header_and_csrf_post_guards(live_server_port):
+    st, hdrs, _ = _http_req(live_server_port, "GET", "/api/accounts")
+    assert st == 200
+    assert "Content-Security-Policy" in hdrs
+    assert "frame-ancestors 'none'" in hdrs["Content-Security-Policy"]
+
+    # Cross-site Sec-Fetch-Site must be rejected
+    st_cross, _, _ = _http_req(
+        live_server_port, "POST", "/api/settings/save", body={}, headers={"Sec-Fetch-Site": "cross-site"}
+    )
+    assert st_cross == 403
+
+    # Simple form text/plain POST must be rejected (CSRF guard)
+    conn = http.client.HTTPConnection("127.0.0.1", live_server_port, timeout=5)
+    conn.request("POST", "/api/settings/save", body=b"{}", headers={"Content-Type": "text/plain"})
+    resp = conn.getresponse()
+    resp.read()
+    conn.close()
+    assert resp.status == 403
+
+
+def test_pilot_bulk_endpoints_enforce_max_items_limit(live_server_port):
+    oversized = [{"subdomain": f"s{i}.example.com", "ip": "1.1.1.1"} for i in range(1005)]
+    st_sub, _, _ = _http_req(live_server_port, "POST", "/api/pilot/subdomains", body={"items": oversized})
+    assert st_sub == 400
+
+    oversized_doms = [f"d{i}.example.com" for i in range(1005)]
+    st_chk, _, _ = _http_req(live_server_port, "POST", "/api/pilot/check-ip", body={"domains": oversized_doms})
+    assert st_chk == 400
+
+
+def test_registrar_base_redacts_sensitive_query_params():
+    from src.portfolio.registrars.base import BaseRegistrar
+    leaked = "URLError: https://api.namecheap.com/xml.response?ApiUser=u&ApiKey=SUPERSECRET123&UserName=u"
+    cleaned = BaseRegistrar._redact_secrets(leaked)
+    assert "SUPERSECRET123" not in cleaned
+    assert "ApiKey=***REDACTED***" in cleaned
+
+
+def test_system_update_status_endpoint_contract(live_server_port):
+    st, _, raw = _http_req(live_server_port, "GET", "/api/system/update-status")
+    assert st == 200
+    data = json.loads(raw)
+    assert "local_version" in data
+    assert "grace_days_left" in data
+    assert "force_update" in data
+    assert isinstance(data.get("changelog"), list)

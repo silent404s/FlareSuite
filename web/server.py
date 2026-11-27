@@ -5,11 +5,17 @@ High-performance, multithreaded, zero-external-server local HTTP daemon.
 
 import os
 import sys
+import copy
 import json
 import time
 import uuid
+import logging
 import posixpath
+import subprocess
 import threading
+
+logger = logging.getLogger("flaresuite")
+MAX_BULK_ITEMS = 1000
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
@@ -330,6 +336,7 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
     remote_short_sha = ""
     remote_commit_msg = ""
     remote_commit_date = ""
+    remote_commit_iso = ""
     remote_changelog = local_changelog
     check_error = ""
 
@@ -347,6 +354,7 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
             commit_obj = cdata.get("commit") or {}
             remote_commit_msg = str(commit_obj.get("message") or "").splitlines()[0]
             raw_dt = str((commit_obj.get("committer") or {}).get("date") or "")
+            remote_commit_iso = raw_dt
             if len(raw_dt) >= 10:
                 y, m, d = raw_dt[:10].split("-")
                 remote_commit_date = f"{d}/{m}/{y}"
@@ -365,18 +373,32 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
                     remote_version = str(vdata["version"])
                 if isinstance(vdata.get("changelog"), list) and vdata["changelog"]:
                     remote_changelog = vdata["changelog"]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Remote version.json fetch failed: %s", exc)
 
-    update_required = False
+    update_available = False
     if remote_sha and local_sha and remote_sha != local_sha and is_git_repo:
-        # Only require update if remote_sha is NOT already an ancestor of local HEAD
+        # Only flag update if remote_sha is NOT already an ancestor of local HEAD
         # (prevents false positive when developer has unpushed local commits)
         rc_anc, _, _ = _run_git_cmd(["merge-base", "--is-ancestor", remote_sha, "HEAD"], timeout=5)
         if rc_anc != 0:
-            update_required = True
+            update_available = True
     elif not is_git_repo and _parse_semver(remote_version) > _parse_semver(local_version):
-        update_required = True
+        update_available = True
+
+    days_since_release = 0
+    if update_available and remote_commit_iso:
+        try:
+            from datetime import datetime as _dt, timezone as _tz
+            parsed_dt = _dt.fromisoformat(remote_commit_iso.replace("Z", "+00:00"))
+            delta_days = int((_dt.now(_tz.utc) - parsed_dt).total_seconds() // 86400)
+            days_since_release = max(0, delta_days)
+        except Exception:
+            days_since_release = 0
+
+    grace_days = 7
+    grace_days_left = max(0, grace_days - days_since_release) if update_available else grace_days
+    force_update = bool(update_available and days_since_release >= grace_days)
 
     result = {
         "local_version": local_version,
@@ -385,7 +407,11 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
         "remote_sha": remote_short_sha or "-",
         "remote_commit_msg": remote_commit_msg,
         "remote_commit_date": remote_commit_date,
-        "update_required": update_required,
+        "update_available": update_available,
+        "force_update": force_update,
+        "update_required": force_update,
+        "days_since_release": days_since_release,
+        "grace_days_left": grace_days_left,
         "is_git_repo": is_git_repo,
         "repo": repo,
         "branch": branch,
@@ -455,10 +481,35 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
         except Exception:
             return False
 
+    def _is_safe_post_request(self, path: str) -> bool:
+        if not self._is_allowed_origin():
+            return False
+        sec_fetch = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if sec_fetch and sec_fetch not in ("same-origin", "same-site", "none"):
+            return False
+        # Block HTML simple-form CSRF (text/plain, application/x-www-form-urlencoded)
+        ctype = (self.headers.get("Content-Type") or "").strip().lower()
+        if path != "/api/portfolio/import/file":
+            if ctype and not ctype.startswith("application/json"):
+                return False
+        return True
+
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com data:; "
+            "img-src 'self' data: blob:; "
+            "connect-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'none'",
+        )
         super().end_headers()
 
     def list_directory(self, path):
@@ -602,10 +653,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                         if (t.get("mode") == "bulk_redirect" or t.get("type") == "bulk_redirect") and t.get("status") in ("running", "completed"):
                             task = t
                             break
-            if not task:
+                snapshot = copy.deepcopy(task) if task else None
+            if not snapshot:
                 self._send_error(404, "Task tidak ditemukan")
                 return
-            self._send_json(200, task)
+            self._send_json(200, snapshot)
 
         elif path == "/api/redirect/check-live/status":
             tid = qs.get("task_id", [""])[0]
@@ -616,10 +668,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                         if (t.get("mode") == "live_check" or t.get("type") == "live_check") and t.get("status") in ("running", "completed"):
                             task = t
                             break
-            if not task:
+                snapshot = copy.deepcopy(task) if task else None
+            if not snapshot:
                 self._send_error(404, "Task tidak ditemukan")
                 return
-            self._send_json(200, task)
+            self._send_json(200, snapshot)
 
         elif path == "/api/redirect/delete-bulk/status":
             tid = qs.get("task_id", [""])[0]
@@ -630,10 +683,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                         if (t.get("mode") == "delete_bulk" or t.get("type") == "delete_bulk") and t.get("status") in ("running", "completed"):
                             task = t
                             break
-            if not task:
+                snapshot = copy.deepcopy(task) if task else None
+            if not snapshot:
                 self._send_error(404, "Task tidak ditemukan")
                 return
-            self._send_json(200, task)
+            self._send_json(200, snapshot)
 
         elif path == "/api/pilot/task/status":
             tid = qs.get("task_id", [""])[0]
@@ -643,14 +697,14 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                     for t in reversed(list(TASKS.values())):
                         if (
                             t.get("mode") in ("add_zones", "point_ip", "set_ssl", "nameservers", "add_zone", "upsert_dns")
-                            or str(t.get("type", "")).startswith("pilot_")
                         ) and t.get("status") in ("running", "completed"):
                             task = t
                             break
-            if not task:
+                snapshot = copy.deepcopy(task) if task else None
+            if not snapshot:
                 self._send_error(404, "Task pilot tidak ditemukan")
                 return
-            self._send_json(200, task)
+            self._send_json(200, snapshot)
 
         elif path == "/api/indexradar/status":
             st = index_radar_supervisor.get_status()
@@ -798,11 +852,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             self._send_error(404, f"API endpoint '{path}' tidak ditemukan")
 
     def do_POST(self):
-        if not self._is_allowed_origin():
-            self._send_error(403, "Origin tidak diizinkan")
-            return
         parsed = urlparse(self.path)
         path = parsed.path
+        if not self._is_safe_post_request(path):
+            self._send_error(403, "Permintaan POST ditolak (Origin/Content-Type tidak diizinkan)")
+            return
         try:
             content_length = int(self.headers.get("Content-Length", 0))
             if content_length > MAX_JSON_BODY_BYTES:
@@ -1099,6 +1153,7 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                 "foreign_conflicts": [],
                 "preserve_path": preserve_path,
                 "errors": [],
+                "failed_items": [],
                 "applied_items": [],
                 "cancelled": False,
             })
@@ -1135,10 +1190,19 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                                         "message": str(fce),
                                     })
                         except Exception as exc:
+                            err_str = str(exc)
+                            err_low = err_str.lower()
+                            cat = "not_found" if ("tidak ditemukan" in err_low or "tidak terhubung" in err_low or "belum ada akun" in err_low) else "error"
                             with TASKS_LOCK:
                                 if tid in TASKS:
                                     TASKS[tid]["failed"] += 1
-                                    TASKS[tid]["errors"].append(f"{item.get('source', '')}: {str(exc)}")
+                                    TASKS[tid]["errors"].append(f"{item.get('source', '')}: {err_str}")
+                                    TASKS[tid]["failed_items"].append({
+                                        "source": item.get("source", ""),
+                                        "target": item.get("target", ""),
+                                        "category": cat,
+                                        "reason": err_str,
+                                    })
 
                         with TASKS_LOCK:
                             if tid in TASKS and not TASKS[tid].get("cancelled"):
@@ -1299,16 +1363,29 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                 self._send_error(400, "Domain kosong")
                 return
             res = check_live_redirect(domain)
-            if res.get("has_redirect") and res.get("target_url"):
+            if not res.get("error"):
                 try:
+                    dom_key = domain.lower()
                     cache = config_manager.load_cached_domains()
+                    zones_cached = cache.get("zones", [])
                     t = cache.get("targets", {})
-                    t[domain.lower()] = res["target_url"]
                     rc = cache.get("redirect_checks", {})
-                    rc[domain.lower()] = res
-                    config_manager.save_cached_domains(cache.get("zones", []), targets=t, redirect_checks=rc, overwrite_maps=True)
-                except Exception:
-                    pass
+                    rc[dom_key] = res
+                    matched_zid = next(
+                        (z.get("id") for z in zones_cached if (z.get("name") or "").lower() == dom_key),
+                        None,
+                    )
+                    if res.get("has_redirect") and res.get("target_url"):
+                        t[dom_key] = res["target_url"]
+                        if matched_zid:
+                            t[matched_zid] = res["target_url"]
+                    else:
+                        t.pop(dom_key, None)
+                        if matched_zid:
+                            t.pop(matched_zid, None)
+                    config_manager.save_cached_domains(zones_cached, targets=t, redirect_checks=rc, overwrite_maps=True)
+                except Exception as exc:
+                    logger.debug("Failed persisting trace-single cache for %s: %s", domain, exc)
             self._send_json(200, res)
 
         elif path == "/api/redirect/check-live":
@@ -1412,8 +1489,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             ssl_mode_choice = body.get("ssl_mode", "flexible")
             always_https = bool(body.get("always_https", True))
 
-            if not items:
+            if not items or not isinstance(items, list):
                 self._send_error(400, "Daftar domain/item kosong")
+                return
+            if len(items) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimum {MAX_BULK_ITEMS} domain per eksekusi.")
                 return
 
             task_id = str(uuid.uuid4())
@@ -1588,8 +1668,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             default_ip = (body.get("default_ip") or "").strip()
             proxied = bool(body.get("proxied", True))
 
-            if not items:
+            if not items or not isinstance(items, list):
                 self._send_error(400, "Daftar subdomain kosong")
+                return
+            if len(items) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimum {MAX_BULK_ITEMS} subdomain per eksekusi.")
                 return
 
             task_id = str(uuid.uuid4())
@@ -1618,16 +1701,19 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                         raw_sub = (itm.get("subdomain") or itm.get("domain") or "").strip()
                         target_ip = (itm.get("ip") or default_ip).strip()
                         res_item = {
+                            "domain": raw_sub,
                             "subdomain": raw_sub,
                             "zone_name": "-",
                             "profile": "-",
                             "ip": target_ip or "-",
                             "proxied": proxied,
+                            "nameservers": [],
                             "status": "Failed",
                             "details": "",
                         }
                         try:
                             clean_sub = clean_domain_input(raw_sub)
+                            res_item["domain"] = clean_sub
                             res_item["subdomain"] = clean_sub
                             if not target_ip:
                                 raise ValueError("Target IPv4 belum ditentukan")
@@ -1641,6 +1727,20 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                             zname = get_zone_attr(found_zone, "name") or clean_sub
                             res_item["zone_name"] = zname
                             res_item["profile"] = acc_label or acc_id
+                            raw_ns = (
+                                getattr(found_zone, "name_servers", None)
+                                if hasattr(found_zone, "name_servers")
+                                else (found_zone.get("name_servers") if isinstance(found_zone, dict) else None)
+                            )
+                            if isinstance(raw_ns, (list, tuple)):
+                                res_item["nameservers"] = [str(x) for x in raw_ns if x]
+                            if zid and not res_item["nameservers"]:
+                                try:
+                                    from src.cloudflare.client import cf_client
+                                    zd = cf_client.request("GET", f"zones/{zid}", account_id=acc_id)
+                                    res_item["nameservers"] = zd.get("result", {}).get("name_servers", []) or []
+                                except Exception:
+                                    pass
 
                             upsert_dns_record(
                                 zone_id=zid,
@@ -1690,8 +1790,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             proxied = bool(body.get("proxied", True))
             update_www = bool(body.get("update_www", True))
 
-            if not items:
+            if not items or not isinstance(items, list):
                 self._send_error(400, "Daftar domain/subdomain kosong")
+                return
+            if len(items) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimum {MAX_BULK_ITEMS} domain per eksekusi.")
                 return
 
             task_id = str(uuid.uuid4())
@@ -1809,8 +1912,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
         elif path == "/api/pilot/check-ip":
             domains = body.get("domains", [])
-            if not domains:
+            if not domains or not isinstance(domains, list):
                 self._send_error(400, "Daftar domain kosong")
+                return
+            if len(domains) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimum {MAX_BULK_ITEMS} domain per pengecekan.")
                 return
 
             task_id = str(uuid.uuid4())
@@ -1968,9 +2074,16 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             if res.get("success"):
                 self._send_json(200, res)
                 if res.get("restarting"):
+                    httpd_ref = self.server
                     def _do_restart():
-                        time.sleep(1.2)
-                        os.execv(sys.executable, [sys.executable] + sys.argv)
+                        time.sleep(1.0)
+                        try:
+                            httpd_ref.shutdown()
+                            httpd_ref.server_close()
+                        except Exception as exc:
+                            logger.debug("Graceful server close warning during restart: %s", exc)
+                        subprocess.Popen([sys.executable] + sys.argv, cwd=str(ROOT_DIR))
+                        os._exit(0)
                     threading.Thread(target=_do_restart, daemon=True).start()
             else:
                 self._send_json(400, res)

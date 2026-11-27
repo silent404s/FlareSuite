@@ -88,7 +88,7 @@ class BaseRegistrar:
             try:
                 err_text = e.read().decode('utf-8', errors='replace')
             except Exception:
-                err_text = str(e)
+                err_text = self._redact_secrets(str(e))
             data = None
             try:
                 data = json.loads(err_text)
@@ -98,15 +98,25 @@ class BaseRegistrar:
                 'status': e.code,
                 'body': err_text,
                 'data': data,
-                'error': f"HTTP {e.code}: {e.reason}"
+                'error': self._redact_secrets(f"HTTP {e.code}: {e.reason}")
             }
         except Exception as e:
             return {
                 'status': 0,
                 'body': '',
                 'data': None,
-                'error': str(e)
+                'error': self._redact_secrets(str(e))
             }
+
+    @staticmethod
+    def _redact_secrets(text: str) -> str:
+        """Redacts sensitive query parameters (e.g. Namecheap ApiKey) from error strings."""
+        import re
+        return re.sub(
+            r'(?i)(ApiKey|api_key|api_secret|client_secret|token|password)=[^&\s"\']+',
+            r'\1=***REDACTED***',
+            str(text or ''),
+        )
 
     def normalize_date(self, value: Any) -> Optional[str]:
         """Convert various date formats or timestamps into YYYY-MM-DD"""

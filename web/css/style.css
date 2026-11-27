@@ -954,3 +954,20 @@ body {
   white-space: normal;
   line-height: 1.35;
 }
+
+
+/* Click-to-copy domain name across all tables */
+.domain-copyable {
+  cursor: pointer;
+  transition: color 0.14s ease;
+  border-radius: 3px;
+}
+.domain-copyable:hover {
+  color: #ffffff !important;
+  text-decoration: underline dotted rgba(255, 255, 255, 0.45);
+  text-underline-offset: 3px;
+}
+.domain-copyable.copied {
+  color: #34d399 !important;
+  text-decoration: none;
+}

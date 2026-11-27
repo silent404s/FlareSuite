@@ -1,11 +1,36 @@
 {
-  "version": "2.1.0",
+  "version": "2.1.2",
   "app_name": "FlareSuite",
-  "release_name": "FlarePilot Classic Tools & Auto-Update Guard",
-  "build_date": "26/11/2026",
+  "release_name": "Security Hardening, Concurrency & Stability Polish",
+  "build_date": "27/11/2026",
   "repo": "silent404s/FlareSuite",
   "branch": "main",
   "changelog": [
+    {
+      "version": "2.1.2",
+      "date": "27/11/2026",
+      "title": "Audit Keamanan 3 Fase, Perbaikan Live Trace & Stabilitas Server",
+      "changes": [
+        "Memperbaiki mekanisme auto-restart server setelah Git Update agar aman di Windows tanpa bentrok port (AUD-01).",
+        "Memperketat proteksi CSRF pada seluruh endpoint POST dengan validasi Sec-Fetch-Site & Content-Type JSON (AUD-02) serta menambahkan header Content-Security-Policy (AUD-08).",
+        "Menghilangkan race condition pada polling status task menggunakan snapshot deep-copy di dalam TASKS_LOCK (AUD-03).",
+        "Menambahkan batas maksimum 1.000 item per eksekusi bulk FlarePilot (AUD-04), sanitasi CSV Formula Injection pada ekspor Cek IP (AUD-05), proteksi timer leak polling (AUD-06), dan redaksi API Key Namecheap pada pesan error (AUD-07).",
+        "Memperbaiki tombol Lacak Live agar status Direct 200 selalu tersimpan permanen dan menghapus target redirect lama.",
+        "Memperbarui README.md dan menambahkan cakupan unit test otomatis untuk fitur keamanan & endpoint v2.1.x."
+      ]
+    },
+    {
+      "version": "2.1.1",
+      "date": "26/11/2026",
+      "title": "Grace Period Update 7 Hari & Pengingat Tiap 2 Jam",
+      "changes": [
+        "Mengubah mekanisme update agar lebih ramah pengguna: saat ada versi baru di GitHub, pengguna diberi notifikasi pengingat setiap 2 jam dengan opsi 'Nanti Saja'.",
+        "Pembaruan wajib (Force-Update) baru aktif secara otomatis jika pengguna belum melakukan update setelah 7 hari sejak rilis di GitHub.",
+        "Menambahkan indikator sisa hari masa tenggang pada notifikasi update dan tab Log Update.",
+        "Menambahkan Modal Laporan Bulk Redirect otomatis untuk menampilkan daftar domain yang tidak ditemukan di akun Cloudflare / gagal beserta tombol Copy 1-klik.",
+        "Menghapus tombol copy per-baris di seluruh tabel dan menggantinya dengan fitur klik langsung pada nama domain untuk otomatis copy (tanpa membuka tab baru), sementara tombol bulk copy di toolbar atas tetap tersedia."
+      ]
+    },
     {
       "version": "2.1.0",
       "date": "26/11/2026",

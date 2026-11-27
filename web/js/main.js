@@ -1,4 +1,4 @@
-﻿/**
+/**
  * FlareSuite Unified Web Dashboard Controller.
  * Powers FlareRedirect, FlarePilot, and IndexRadar with zero latency.
  */
@@ -929,13 +929,8 @@ function renderDomainsTable() {
         <td style="text-align: center;">
           <input type="checkbox" class="row-checkbox" data-zid="${escapeHtml(zid)}" data-name="${escapeHtml(name)}" data-acc="${escapeHtml(d.account_id || '')}" ${isChecked ? 'checked' : ''}>
         </td>
-        <td class="domain-text">
-          <div style="display: inline-flex; align-items: center; gap: 6px;">
-            <a href="${safeHref('http://' + name)}" target="_blank" rel="noopener noreferrer" class="domain-text" style="text-decoration: none;">${escapeHtml(name)}</a>
-            <button class="btn btn-sm btn-ghost btn-copy-source" data-name="${escapeHtml(name)}" title="Copy domain ${escapeHtml(name)}" style="padding: 2px 5px; height: 22px; border-radius: 4px; opacity: 0.7;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" style="width: 12px; height: 12px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            </button>
-          </div>
+        <td>
+          <span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(name)}" title="Klik untuk copy ${escapeHtml(name)}">${escapeHtml(name)}</span>
         </td>
         <td style="color: var(--text-muted); font-size: 12px;">${escapeHtml(accLabel)}</td>
         <td>${statusBadge}</td>
@@ -1180,7 +1175,7 @@ function renderTargetExplorerTable() {
       <tr>
         <td style="text-align: center; color: var(--text-muted);">${idx + 1}</td>
         <td>
-          <div class="domain-text">${escapeHtml(item.host)}</div>
+          <div class="domain-text domain-copyable" data-copy-domain="${escapeHtml(item.host)}" title="Klik untuk copy ${escapeHtml(item.host)}">${escapeHtml(item.host)}</div>
           <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 2px;">${escapeHtml(item.sampleUrl)}</div>
         </td>
         <td style="text-align: center;">
@@ -1410,10 +1405,21 @@ async function quickTraceDomain(domain) {
     }
     // Update local cache
     state.redirectChecks[domain.toLowerCase()] = data;
+    // Update local cache (including clearing stale target when Direct 200)
+    const domKey = domain.toLowerCase();
+    const matchedZone = (state.domains || []).find(d => (d.name || '').toLowerCase() === domKey);
+    const matchedZid = matchedZone ? matchedZone.id : null;
+    state.redirectChecks[domKey] = data;
     if (data.has_redirect && data.target_url) {
       state.targets[domain.toLowerCase()] = data.target_url;
+      state.targets[domKey] = data.target_url;
+      if (matchedZid) state.targets[matchedZid] = data.target_url;
+    } else if (!data.error) {
+      delete state.targets[domKey];
+      if (matchedZid) delete state.targets[matchedZid];
     }
     renderDomainsTable();
+    if (typeof updateRedirectKpis === 'function') updateRedirectKpis();
   } catch (err) {
     box.innerHTML = `<span class="status-indicator"><span class="status-dot error"></span><span class="status-text error">Error Lacak</span></span> ${escapeHtml(err.message)}`;
   }
@@ -1590,7 +1596,7 @@ function openForeignConflictModal(conflicts, mode = 'bulk', meta = {}) {
         <td style="text-align: center;">
           <input type="checkbox" class="foreign-conflict-cb" data-idx="${idx}" checked>
         </td>
-        <td class="domain-text">${escapeHtml(c.source || '')}</td>
+        <td><span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(c.source || '')}" title="Klik untuk copy ${escapeHtml(c.source || '')}">${escapeHtml(c.source || '')}</span></td>
         <td>${rulesHtml}</td>
         <td style="font-family: var(--font-mono); font-size: 12px; color: #34d399; word-break: break-all;">${escapeHtml(c.target || '')}</td>
       </tr>
@@ -1760,6 +1766,20 @@ function pollBulkRedirectStatus(taskId) {
 
         if (task.foreign_conflicts && task.foreign_conflicts.length > 0) {
           openForeignConflictModal(task.foreign_conflicts, 'bulk', { preserve_path: Boolean(task.preserve_path) });
+        }
+
+        const failedItems = (task.failed_items && task.failed_items.length > 0)
+          ? task.failed_items
+          : (task.errors || []).map(errStr => {
+              const sepIdx = String(errStr).indexOf(':');
+              const src = sepIdx > 0 ? String(errStr).slice(0, sepIdx).trim() : String(errStr);
+              const rsn = sepIdx > 0 ? String(errStr).slice(sepIdx + 1).trim() : 'Gagal';
+              const low = rsn.toLowerCase();
+              const cat = (low.includes('tidak ditemukan') || low.includes('tidak terhubung')) ? 'not_found' : 'error';
+              return { source: src, target: '-', category: cat, reason: rsn };
+            });
+        if (failedItems.length > 0) {
+          openBulkRedirectReportModal(task, failedItems);
         }
 
         // Auto trigger direct live check on redirected domains
@@ -2289,18 +2309,18 @@ function initPilotEventListeners() {
     const globalIp = document.getElementById('pilotGlobalIpInput')?.value?.trim() || '';
     const subIp = document.getElementById('pilotSubDefaultIp');
     if (subIp && !subIp.value.trim() && globalIp) subIp.value = globalIp;
-    document.getElementById('modalPilotSubdomains')?.classList.add('active');
+    document.getElementById('modalPilotSubdomains')?.classList.add('open');
   });
 
   document.getElementById('btnPilotOpenUpdateIp')?.addEventListener('click', () => {
     const globalIp = document.getElementById('pilotGlobalIpInput')?.value?.trim() || '';
     const updIp = document.getElementById('pilotUpdateIpDefault');
     if (updIp && !updIp.value.trim() && globalIp) updIp.value = globalIp;
-    document.getElementById('modalPilotUpdateIp')?.classList.add('active');
+    document.getElementById('modalPilotUpdateIp')?.classList.add('open');
   });
 
   document.getElementById('btnPilotOpenCheckIp')?.addEventListener('click', () => {
-    document.getElementById('modalPilotCheckIp')?.classList.add('active');
+    document.getElementById('modalPilotCheckIp')?.classList.add('open');
   });
 
   // Bulk Subdomain: Prefix Generator & Execution
@@ -2482,7 +2502,7 @@ function renderPilotQueueTable() {
       <tr>
         <td style="text-align: center; color: var(--text-muted); font-size: 12px;">${idx + 1}</td>
         <td>
-          <span class="domain-text">${escapeHtml(item.domain)}</span>
+          <span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(item.domain)}" title="Klik untuk copy ${escapeHtml(item.domain)}">${escapeHtml(item.domain)}</span>
         </td>
         <td>
           <div style="display: flex; align-items: center; gap: 6px;">
@@ -2668,10 +2688,10 @@ async function checkAndResumePilot() {
         // If queue is empty, populate from resumed task
         if (!state.pilotQueue || state.pilotQueue.length === 0) {
           state.pilotQueue = task.results.map(r => ({
-            domain: r.domain,
-            ip: r.ip || '',
-            profile: 'auto',
-            proxied: true,
+            domain: r.domain || r.subdomain || '',
+            ip: r.ip || r.new_ip || '',
+            profile: r.profile || 'auto',
+            proxied: r.proxied !== undefined ? !!r.proxied : true,
             status: r.status,
             detail: r.details || '',
             nameservers: r.nameservers || []
@@ -3118,7 +3138,7 @@ function renderRadarTable(results) {
     html += `
       <tr>
         <td style="color: var(--text-muted);">${r.id}</td>
-        <td class="domain-text">${escapeHtml(r.domain)}</td>
+        <td><span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(r.domain)}" title="Klik untuk copy ${escapeHtml(r.domain)}">${escapeHtml(r.domain)}</span></td>
         <td>${badge}</td>
         <td style="font-family: var(--font-mono); font-size: 12px;">${escapeHtml(r.pages || '-')}</td>
         <td style="font-size: 12px; color: var(--text-subtle);">${escapeHtml(r.details || '')}</td>
@@ -3892,8 +3912,8 @@ function renderCheckerTable(results) {
     html += `
       <tr>
         <td style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">${r.id}</td>
-        <td class="domain-text">
-          <a href="${safeHref(r.input.startsWith('http') ? r.input : 'http://' + r.input)}" target="_blank" rel="noopener noreferrer" class="domain-text" style="text-decoration: none;">${escapeHtml(r.input)}</a>
+        <td>
+          <span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(r.input)}" title="Klik untuk copy ${escapeHtml(r.input)}">${escapeHtml(r.input)}</span>
         </td>
         <td>${initBadge}</td>
         <td>${finalBadge}</td>
@@ -4711,7 +4731,7 @@ function renderPortfolioDomainsTable(data) {
   if (domains.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="text-align: center; padding: 36px; color: var(--text-muted);">
+        <td colspan="6" style="text-align: center; padding: 36px; color: var(--text-muted);">
           <div style="font-weight: 600; font-size: 14px; color: #fff;">Tidak Ada Domain Ditemukan</div>
           <div style="font-size: 12px; margin-top: 4px;">
             ${state.portfolio.search ? `Tidak ada domain yang cocok dengan pencarian "${escapeHtml(state.portfolio.search)}".` : 'Belum ada domain terdaftar pada filter ini. Buka <strong>Kelola Akun &amp; Sync</strong> untuk sinkronisasi per akun atau upload CSV Gname.'}
@@ -4775,13 +4795,8 @@ function renderPortfolioDomainsTable(data) {
           <input type="checkbox" class="pf-row-cb" data-id="${d.id}" ${isChecked ? 'checked' : ''}>
         </td>
         <td style="text-align: center; color: var(--text-muted); font-size: 11px; font-family: var(--font-mono);">${no}</td>
-        <td style="text-align: center;">
-          <button class="btn btn-sm btn-ghost btn-pf-copy" data-domain="${escapeHtml(d.domain)}" title="Copy ${escapeHtml(d.domain)}" style="padding: 2px 5px; height: 22px;">
-            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" style="width: 12px; height: 12px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          </button>
-        </td>
         <td>
-          <span class="domain-text" title="${escapeHtml([d.tags, d.notes].filter(Boolean).join(' — '))}">${escapeHtml(d.domain)}</span>${dropTag}
+          <span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(d.domain)}" title="${escapeHtml(['Klik untuk copy ' + d.domain, d.tags, d.notes].filter(Boolean).join(' — '))}">${escapeHtml(d.domain)}</span>${dropTag}
         </td>
         <td>${regBadge}</td>
         <td style="font-family: var(--font-mono); font-size: 12px;">
@@ -5627,15 +5642,24 @@ function _parsePilotDomainIpLines(rawText, defaultIp) {
   return items;
 }
 
-function _pollPilotToolTask(taskId, { onProgress, onDone, onError }) {
+const _pilotToolTimers = {};
+
+function _pollPilotToolTask(taskId, { onProgress, onDone, onError, toolKey = 'default' }) {
+  if (_pilotToolTimers[toolKey]) {
+    clearInterval(_pilotToolTimers[toolKey]);
+    delete _pilotToolTimers[toolKey];
+  }
+  let consecutiveErrors = 0;
   const timer = setInterval(async () => {
     try {
-      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`);
+      const res = await fetch(`/api/pilot/task/status?task_id=${encodeURIComponent(taskId)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      consecutiveErrors = 0;
       const data = await res.json();
       if (onProgress) onProgress(data);
       if (data.status === 'completed' || data.status === 'cancelled' || data.status === 'error') {
         clearInterval(timer);
+        if (_pilotToolTimers[toolKey] === timer) delete _pilotToolTimers[toolKey];
         if (data.status === 'error') {
           if (onError) onError(data.error || 'Terjadi kesalahan saat memproses.');
         } else {
@@ -5643,10 +5667,15 @@ function _pollPilotToolTask(taskId, { onProgress, onDone, onError }) {
         }
       }
     } catch (err) {
-      clearInterval(timer);
-      if (onError) onError(err.message || 'Gagal membaca status proses.');
+      consecutiveErrors += 1;
+      if (consecutiveErrors >= 5) {
+        clearInterval(timer);
+        if (_pilotToolTimers[toolKey] === timer) delete _pilotToolTimers[toolKey];
+        if (onError) onError(err.message || 'Gagal membaca status proses.');
+      }
     }
   }, 650);
+  _pilotToolTimers[toolKey] = timer;
 }
 
 async function runPilotBulkSubdomains() {
@@ -5697,7 +5726,7 @@ async function runPilotBulkSubdomains() {
         return `
           <tr>
             <td style="text-align:center; color:var(--text-muted); font-size:12px;">${i + 1}</td>
-            <td><span class="domain-text">${escapeHtml(r.subdomain)}</span></td>
+            <td><span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(r.subdomain)}" title="Klik untuk copy ${escapeHtml(r.subdomain)}">${escapeHtml(r.subdomain)}</span></td>
             <td style="font-size:12px; color:var(--text-secondary);">${escapeHtml(r.profile || '-')}</td>
             <td style="font-size:12px; color:#e5e7eb;">${escapeHtml(r.ip || '-')}</td>
             <td>${stBadge}</td>
@@ -5707,6 +5736,7 @@ async function runPilotBulkSubdomains() {
     };
 
     _pollPilotToolTask(data.task_id, {
+      toolKey: 'subdomains',
       onProgress: (t) => {
         const pct = t.total ? Math.round((t.current / t.total) * 100) : 0;
         if (progCount) progCount.textContent = `${t.current} / ${t.total} (${pct}%)`;
@@ -5779,7 +5809,7 @@ async function runPilotBulkUpdateIp() {
         return `
           <tr>
             <td style="text-align:center; color:var(--text-muted); font-size:12px;">${i + 1}</td>
-            <td><span class="domain-text">${escapeHtml(r.domain)}</span></td>
+            <td><span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(r.domain)}" title="Klik untuk copy ${escapeHtml(r.domain)}">${escapeHtml(r.domain)}</span></td>
             <td style="font-size:12px; color:var(--text-secondary);">${escapeHtml(r.profile || '-')}</td>
             <td style="font-size:12px; color:var(--text-muted);">${escapeHtml(r.old_ip || '-')}</td>
             <td style="font-size:12px; color:#34d399; font-weight:500;">${escapeHtml(r.new_ip || '-')}</td>
@@ -5790,6 +5820,7 @@ async function runPilotBulkUpdateIp() {
     };
 
     _pollPilotToolTask(data.task_id, {
+      toolKey: 'subdomains',
       onProgress: (t) => {
         const pct = t.total ? Math.round((t.current / t.total) * 100) : 0;
         if (progCount) progCount.textContent = `${t.current} / ${t.total} (${pct}%)`;
@@ -5875,7 +5906,7 @@ async function runPilotCheckIp() {
         return `
           <tr>
             <td style="text-align:center; color:var(--text-muted); font-size:12px;">${i + 1}</td>
-            <td><span class="domain-text">${escapeHtml(r.domain)}</span></td>
+            <td><span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(r.domain)}" title="Klik untuk copy ${escapeHtml(r.domain)}">${escapeHtml(r.domain)}</span></td>
             <td style="font-size:12px; color:var(--text-secondary);">${escapeHtml(r.public_ip || '-')}</td>
             <td style="font-size:12px; color:#e5e7eb; white-space:nowrap;">${proxyDot}${escapeHtml(r.cf_dns_ip || '-')}</td>
             <td style="font-size:12px; color:${found ? '#34d399' : 'var(--text-muted)'}; font-weight:${found ? '500' : '400'};">${escapeHtml(r.profile || '-')}</td>
@@ -5886,6 +5917,7 @@ async function runPilotCheckIp() {
     };
 
     _pollPilotToolTask(data.task_id, {
+      toolKey: 'subdomains',
       onProgress: (t) => {
         const pct = t.total ? Math.round((t.current / t.total) * 100) : 0;
         if (progCount) progCount.textContent = `${t.current} / ${t.total} (${pct}%)`;
@@ -5923,7 +5955,11 @@ function copyPilotCheckIpResults() {
 
 function exportPilotCheckIpCsv() {
   if (!_lastPilotCheckIpResults.length) return;
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
   const header = ['Domain', 'IP Publik', 'IP Origin (CF)', 'Proxy', 'Profil Akun CF', 'Nameservers', 'Status'].join(',');
   const rows = _lastPilotCheckIpResults.map(r => [
     esc(r.domain),
@@ -5948,6 +5984,8 @@ function exportPilotCheckIpCsv() {
 // SYSTEM AUTO-UPDATE GUARD & LOG UPDATE TAB
 // ==========================================
 let _lastUpdateStatusData = null;
+const UPDATE_SNOOZE_KEY = 'flaresuite_update_snooze_until';
+const UPDATE_REMINDER_MS = 2 * 60 * 60 * 1000; // 2 jam
 
 async function fetchSystemUpdateStatus(force = false) {
   try {
@@ -5956,8 +5994,16 @@ async function fetchSystemUpdateStatus(force = false) {
     const data = await res.json();
     _lastUpdateStatusData = data;
     renderSystemUpdateUi(data);
-    if (data.update_required) {
-      showForceUpdateModal(data);
+
+    if (data.force_update) {
+      // Sudah >= 7 hari belum update -> paksa update (tidak bisa ditutup)
+      showForceUpdateModal(data, true);
+    } else if (data.update_available) {
+      // Masih dalam masa tenggang (< 7 hari) -> ingatkan setiap 2 jam sekali
+      const snoozeUntil = Number(localStorage.getItem(UPDATE_SNOOZE_KEY) || 0);
+      if (Date.now() >= snoozeUntil) {
+        showForceUpdateModal(data, false);
+      }
     }
     return data;
   } catch (err) {
@@ -5976,9 +6022,13 @@ function renderSystemUpdateUi(data) {
   const statusBadge = document.getElementById('logUpdateStatusBadge');
   const btnApplyLog = document.getElementById('btnApplyUpdateFromLog');
   if (statusBadge) {
-    if (data.update_required) {
+    if (data.force_update) {
       statusBadge.className = 'badge badge-danger';
-      statusBadge.textContent = `Update Tersedia (v${data.remote_version})`;
+      statusBadge.textContent = `Wajib Update (v${data.remote_version})`;
+      if (btnApplyLog) btnApplyLog.style.display = 'inline-flex';
+    } else if (data.update_available) {
+      statusBadge.className = 'badge badge-warning';
+      statusBadge.textContent = `Update Tersedia v${data.remote_version} (Wajib dalam ${data.grace_days_left} hari)`;
       if (btnApplyLog) btnApplyLog.style.display = 'inline-flex';
     } else if (data.check_error) {
       statusBadge.className = 'badge badge-warning';
@@ -6036,12 +6086,31 @@ function renderSystemUpdateUi(data) {
   }
 }
 
-function showForceUpdateModal(data) {
+function showForceUpdateModal(data, isMandatory = false) {
   const modal = document.getElementById('modalForceUpdate');
   if (!modal) return;
+  modal.dataset.mandatory = isMandatory ? '1' : '0';
+
+  const titleEl = document.getElementById('forceUpdateModalTitle');
+  const descEl = document.getElementById('forceUpdateDescText');
+  const btnLater = document.getElementById('btnForceUpdateLater');
+  const btnNow = document.getElementById('btnForceUpdateNow');
   const localEl = document.getElementById('forceUpdateLocalVer');
   const remoteEl = document.getElementById('forceUpdateRemoteVer');
   const boxEl = document.getElementById('forceUpdateChangelogBox');
+
+  if (isMandatory) {
+    if (titleEl) titleEl.textContent = 'Pembaruan Wajib Tersedia (Batas 7 Hari Terlewati)';
+    if (descEl) descEl.innerHTML = `Sudah lebih dari <strong>7 hari</strong> sejak versi terbaru <strong>FlareSuite</strong> dirilis di GitHub. Untuk menjaga kestabilan dan keseragaman fitur, Anda wajib memperbarui script sebelum melanjutkan.`;
+    if (btnLater) btnLater.style.display = 'none';
+    if (btnNow) btnNow.style.width = '100%';
+  } else {
+    const daysLeft = data.grace_days_left ?? 7;
+    if (titleEl) titleEl.textContent = 'Pengingat Pembaruan FlareSuite (GitHub)';
+    if (descEl) descEl.innerHTML = `Terdapat versi terbaru <strong>FlareSuite</strong> di GitHub. Anda dapat memperbarui sekarang atau menunda sementara — pembaruan akan menjadi wajib dalam <strong>${daysLeft} hari lagi</strong>.`;
+    if (btnLater) btnLater.style.display = 'inline-flex';
+    if (btnNow) btnNow.style.width = 'auto';
+  }
 
   if (localEl) localEl.textContent = `v${data.local_version || '-'} (${data.local_sha || '-'})`;
   if (remoteEl) remoteEl.textContent = `v${data.remote_version || '-'} (${data.remote_sha || '-'})`;
@@ -6060,7 +6129,7 @@ function showForceUpdateModal(data) {
     boxEl.innerHTML = html || 'Pembaruan terbaru tersedia di repositori GitHub.';
   }
 
-  modal.classList.add('active');
+  modal.classList.add('open');
 }
 
 async function triggerSystemGitUpdate(btnEl) {
@@ -6108,14 +6177,25 @@ async function triggerSystemGitUpdate(btnEl) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Prevent closing Force-Update modal via Escape key or backdrop click
+  // Block Escape key ONLY when modal is in mandatory (>= 7 days) mode
   document.addEventListener('keydown', (e) => {
     const forceModal = document.getElementById('modalForceUpdate');
-    if (e.key === 'Escape' && forceModal && forceModal.classList.contains('active')) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+    if (e.key === 'Escape' && forceModal && forceModal.classList.contains('open')) {
+      if (forceModal.dataset.mandatory === '1') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      } else {
+        localStorage.setItem(UPDATE_SNOOZE_KEY, String(Date.now() + UPDATE_REMINDER_MS));
+        forceModal.classList.remove('open');
+      }
     }
   }, true);
+
+  document.getElementById('btnForceUpdateLater')?.addEventListener('click', () => {
+    localStorage.setItem(UPDATE_SNOOZE_KEY, String(Date.now() + UPDATE_REMINDER_MS));
+    document.getElementById('modalForceUpdate')?.classList.remove('open');
+    showToast('Pengingat update ditunda. Anda akan diingatkan kembali dalam 2 jam.', 'info');
+  });
 
   document.getElementById('appVersionBadge')?.addEventListener('click', () => {
     document.getElementById('navTabChangelog')?.click();
@@ -6124,9 +6204,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnCheckUpdateNow')?.addEventListener('click', async () => {
     const btn = document.getElementById('btnCheckUpdateNow');
     if (btn) { btn.disabled = true; btn.textContent = 'Mengecek...'; }
+    localStorage.removeItem(UPDATE_SNOOZE_KEY);
     const res = await fetchSystemUpdateStatus(true);
     if (btn) { btn.disabled = false; btn.textContent = 'Cek Update Sekarang'; }
-    if (res && !res.update_required && !res.check_error) {
+    if (res && !res.update_available && !res.check_error) {
       showToast(`FlareSuite sudah menggunakan versi terbaru (v${res.local_version}).`, 'success');
     } else if (res && res.check_error) {
       showToast(res.check_error, 'warning');
@@ -6141,8 +6222,100 @@ document.addEventListener('DOMContentLoaded', () => {
     triggerSystemGitUpdate(e.currentTarget);
   });
 
-  // Initial check on load + periodic check every 5 minutes
+  // Initial check on load + periodic check every 15 minutes (reminder snooze is 2 hours)
   fetchSystemUpdateStatus(false);
-  setInterval(() => fetchSystemUpdateStatus(true), 5 * 60 * 1000);
+  setInterval(() => fetchSystemUpdateStatus(true), 15 * 60 * 1000);
 });
 
+
+
+// ==========================================
+// FLAREREDIRECT: BULK REDIRECT FAILURE REPORT MODAL
+// ==========================================
+let _lastBulkReportFailedItems = [];
+
+function openBulkRedirectReportModal(task, failedItems) {
+  _lastBulkReportFailedItems = failedItems || [];
+  const summaryBar = document.getElementById('bulkReportSummaryBar');
+  const tbody = document.getElementById('bulkReportTableBody');
+  const btnCopyNotFound = document.getElementById('btnBulkReportCopyNotFound');
+  const btnCopyAll = document.getElementById('btnBulkReportCopyAllFailed');
+
+  const notFoundItems = _lastBulkReportFailedItems.filter(i => i.category === 'not_found');
+  const otherErrItems = _lastBulkReportFailedItems.filter(i => i.category !== 'not_found');
+
+  if (summaryBar) {
+    summaryBar.innerHTML = `
+      <span class="badge badge-success">Sukses: ${task.success || 0}</span>
+      <span class="badge badge-warning">Tidak Ada di Akun CF: ${notFoundItems.length}</span>
+      ${otherErrItems.length > 0 ? `<span class="badge badge-danger">Error Lain: ${otherErrItems.length}</span>` : ''}
+      ${(task.skipped_foreign || 0) > 0 ? `<span class="badge badge-neutral">Ditahan Rule Asing: ${task.skipped_foreign}</span>` : ''}
+    `;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = _lastBulkReportFailedItems.map((item, idx) => {
+      const isNotFound = item.category === 'not_found';
+      const stBadge = isNotFound
+        ? '<span class="status-indicator"><span class="status-dot redirect"></span><span class="status-text redirect">Tidak Ada di CF</span></span>'
+        : '<span class="status-indicator"><span class="status-dot error"></span><span class="status-text error">Gagal / Error</span></span>';
+      return `
+        <tr>
+          <td style="text-align:center; color:var(--text-muted); font-size:12px;">${idx + 1}</td>
+          <td><span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(item.source || '')}" title="Klik untuk copy ${escapeHtml(item.source || '')}">${escapeHtml(item.source || '-')}</span></td>
+          <td style="font-size:12px; color:var(--text-secondary); max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(item.target || '-')}">${escapeHtml(item.target || '-')}</td>
+          <td style="white-space:nowrap;">${stBadge}</td>
+          <td><div class="pilot-detail-text is-error" title="${escapeHtml(item.reason || '')}">${escapeHtml(item.reason || '-')}</div></td>
+        </tr>`;
+    }).join('');
+  }
+
+  if (btnCopyNotFound) {
+    btnCopyNotFound.disabled = notFoundItems.length === 0;
+    btnCopyNotFound.textContent = `Copy Domain Tidak Ada di CF (${notFoundItems.length})`;
+  }
+  if (btnCopyAll) {
+    btnCopyAll.disabled = _lastBulkReportFailedItems.length === 0;
+    btnCopyAll.textContent = `Copy Semua Gagal (${_lastBulkReportFailedItems.length})`;
+  }
+
+  openModal('modalBulkRedirectReport');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btnBulkReportCopyNotFound')?.addEventListener('click', () => {
+    const doms = _lastBulkReportFailedItems
+      .filter(i => i.category === 'not_found')
+      .map(i => i.source)
+      .filter(Boolean);
+    if (!doms.length) return;
+    copyTextToClipboard(doms.join('\n')).then(() => {
+      showToast(`${doms.length} domain tidak ditemukan di CF berhasil disalin.`, 'success');
+    });
+  });
+
+  document.getElementById('btnBulkReportCopyAllFailed')?.addEventListener('click', () => {
+    const doms = _lastBulkReportFailedItems.map(i => i.source).filter(Boolean);
+    if (!doms.length) return;
+    copyTextToClipboard(doms.join('\n')).then(() => {
+      showToast(`${doms.length} domain gagal berhasil disalin.`, 'success');
+    });
+  });
+});
+
+
+// ==========================================
+// GLOBAL CLICK-TO-COPY DOMAIN HANDLER
+// ==========================================
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('.domain-copyable');
+  if (!el) return;
+  const dom = (el.getAttribute('data-copy-domain') || el.textContent || '').trim();
+  if (!dom || dom === '-') return;
+  e.preventDefault();
+  copyTextToClipboard(dom).then(() => {
+    el.classList.add('copied');
+    showToast(`Disalin: ${dom}`, 'success');
+    setTimeout(() => el.classList.remove('copied'), 900);
+  });
+});

@@ -4,7 +4,7 @@
 > Menggabungkan **FlareRedirect**, **FlarePilot**, dan **IndexRadar** ke dalam satu dashboard browser berkecepatan tinggi, aman, dan mudah digunakan.
 
 [![Platform](https://img.shields.io/badge/Platform-Localhost%20Web-blue.svg)](#)
-[![Version](https://img.shields.io/badge/Version-v2.0.0%20Web-orange.svg)](#)
+[![Version](https://img.shields.io/badge/Version-v2.1.2%20Web-orange.svg)](#)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.14-green.svg)](#)
 [![Browser](https://img.shields.io/badge/Browser-Chrome%20%7C%20Edge%20%7C%20Firefox-success.svg)](#)
 
@@ -50,7 +50,8 @@ Tidak perlu menginstall aplikasi GUI (.exe desktop) di PC Anda. Sistem berjalan 
 * **Cloudflare Proxy Toggle:** Aktifkan atau nonaktifkan proxy Cloudflare (Orange Cloud ☁️).
 * **Bulk Add Zones:** Daftarkan banyak domain ke Cloudflare secara otomatis dalam 1 kali proses.
 * **Auto SSL & HTTPS:** Otomatis mengatur enkripsi SSL ke **Flexible** dan mengaktifkan **Always Use HTTPS** di edge Cloudflare.
-* **Ekstrak & Salin Nameservers:** Menampilkan dan mengelompokkan nameserver Cloudflare yang diperoleh sehingga siap disalin ke registrar.
+* **Ekstrak & Salin Nameservers:** Menampilkan chip nameserver Cloudflare (klik langsung copy) untuk setiap domain.
+* **Bulk Subdomain, Ganti IP Massal & Cek IP Akun CF:** Buat A-Record subdomain massal (dengan Quick Prefix Generator), update IPv4 domain/subdomain lintas akun Cloudflare, serta cek IP Publik & IP Origin CF secara paralel.
 
 ### 5. 🎯 IndexRadar (Google SERP Index Checker)
 * **Pengecekan Massal `site:domain.com`:** Menguji status pengindeksan domain pada Google Search menggunakan engine headless Chromium anti-detection secara multi-threaded.
@@ -85,7 +86,7 @@ FlareSuite/
 ├── requirements.txt           # Pustaka Python runtime
 ├── run.bat                    # Skrip 1-klik runner utama
 ├── start_web.bat              # Skrip shortcut runner
-├── version.json               # Versi sistem (v2.0.0)
+├── version.json               # Versi sistem & changelog (v2.1.2)
 ├── data/
 │   ├── domains_cache.json     # Cache domain Cloudflare lokal (private)
 │   ├── portfolio.db           # Database SQLite Domain Portfolio (private)
