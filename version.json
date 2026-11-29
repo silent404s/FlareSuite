@@ -1,11 +1,21 @@
 {
-  "version": "2.1.2",
+  "version": "2.1.3",
   "app_name": "FlareSuite",
-  "release_name": "Security Hardening, Concurrency & Stability Polish",
-  "build_date": "27/11/2026",
+  "release_name": "Non-FlareSuite Rule Delete Confirmation",
+  "build_date": "28/11/2026",
   "repo": "silent404s/FlareSuite",
   "branch": "main",
   "changelog": [
+    {
+      "version": "2.1.3",
+      "date": "28/11/2026",
+      "title": "Konfirmasi Ulang Penghapusan Rule Non-FlareSuite (Single & Bulk Delete)",
+      "changes": [
+        "Saat menghapus redirect (Single maupun Bulk), jika ditemukan aturan Non-FlareSuite (misal berjudul 'Redirect' / buatan manual Cloudflare), sistem kini otomatis menampilkan modal konfirmasi ulang berisi detail rule tersebut sebelum menghapusnya.",
+        "Menjaga cache lokal tetap akurat: status domain tidak lagi diubah ke Direct 200 jika rule asing di Cloudflare belum dikonfirmasi untuk dihapus.",
+        "Mempercepat tab Log Update (respon lokal instan tanpa menunggu GitHub), memperbaiki persistensi tab Log Update saat hard refresh, dan memperbarui nama menu navigasi (Redirect, Redirect Checker, Expired Domain, Pointer Domain, Domain Radar, Pengaturan, Log Update)."
+      ]
+    },
     {
       "version": "2.1.2",
       "date": "27/11/2026",

@@ -30,7 +30,7 @@
         <div>
           <div class="brand-title">
             FlareSuite
-            <span class="brand-badge" id="appVersionBadge" style="cursor: pointer;" title="Klik untuk melihat Log Update">v2.1.0</span>
+            <span class="brand-badge" id="appVersionBadge" style="cursor: pointer;" title="Klik untuk melihat Log Update">v2.1.3</span>
           </div>
         </div>
       </div>
@@ -44,7 +44,7 @@
             <path d="m8 21-4-4 4-4" />
             <path d="M4 17h16" />
           </svg>
-          <span>FlareRedirect</span>
+          <span>Redirect</span>
         </button>
         <button class="tab-btn" data-tab="checker">
           <svg class="svg-icon" viewBox="0 0 24 24">
@@ -59,7 +59,7 @@
             <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
             <path d="M2 12h20" />
           </svg>
-          <span>Domain Portfolio</span>
+          <span>Expired Domain</span>
         </button>
         <button class="tab-btn" data-tab="pilot">
           <svg class="svg-icon" viewBox="0 0 24 24">
@@ -68,7 +68,7 @@
             <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
             <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
           </svg>
-          <span>FlarePilot</span>
+          <span>Pointer Domain</span>
         </button>
         <button class="tab-btn" data-tab="indexradar">
           <svg class="svg-icon" viewBox="0 0 24 24">
@@ -76,7 +76,7 @@
             <circle cx="12" cy="12" r="6" />
             <circle cx="12" cy="12" r="2" />
           </svg>
-          <span>IndexRadar</span>
+          <span>Domain Radar</span>
         </button>
         <button class="tab-btn" data-tab="settings">
           <svg class="svg-icon" viewBox="0 0 24 24">
@@ -138,7 +138,7 @@
           <span id="kpiNoRedirects" class="stat-value" style="color: #7dd3fc;">0</span>
         </div>
         <div class="stat-card">
-          <span class="stat-label" style="color: var(--text-muted);">Akun CF Siaga</span>
+          <span class="stat-label" style="color: var(--text-muted);">Akun Cloudflare</span>
           <span id="kpiAccountsCount" class="stat-value">0</span>
         </div>
       </div>
@@ -152,7 +152,7 @@
               <path d="m21 21-4.3-4.3" />
             </svg>
             <input type="text" id="quickTraceInput" class="input"
-              placeholder="Quick Live Tracer: ketik domain (cth: domainanda.com) lalu tekan Enter..."
+              placeholder="Lacak redirect cepat (cth: domain.com)..."
               style="font-family: var(--font-mono);">
             <button class="btn btn-primary" id="btnQuickTrace">Lacak Live</button>
           </div>
@@ -392,11 +392,11 @@
       <!-- QUICK SINGLE TRACER -->
       <div class="card" style="padding: 16px 20px; margin-bottom: 20px;">
         <div class="card-title" style="margin-bottom: 10px;">
-          <span>Quick Single Redirect Tracer</span>
+          <span>Lacak Redirect Tunggal</span>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
           <input type="text" id="checkerSingleInput" class="input"
-            placeholder="Ketik atau tempel URL/domain (contoh: https://bit.ly/xyz atau domain.com/promo)..."
+            placeholder="Masukkan URL atau domain (cth: domain.com/promo)..."
             style="font-family: var(--font-mono);">
           <button class="btn btn-primary" id="btnCheckerSingleTrace" style="min-width: 140px;">Lacak Redirect</button>
         </div>
@@ -774,9 +774,39 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- TAB 2: FLAREPILOT                          -->
+    <!-- TAB 2: POINTER DOMAIN (FLAREPILOT)         -->
     <!-- ========================================== -->
     <section class="tab-panel" id="panel-pilot">
+      <!-- DNS UTILITIES BAR -->
+      <div class="card" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; margin-bottom: 16px;">
+        <span style="font-size: 13px; font-weight: 600; color: var(--text-secondary);">Utilitas DNS</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn btn-sm" id="btnPilotOpenSubdomains" title="Buat A-Record banyak subdomain sekaligus lintas akun CF">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+            <span>Bulk Subdomain</span>
+          </button>
+          <button class="btn btn-sm" id="btnPilotOpenUpdateIp" title="Ganti / Update IP domain atau subdomain massal (auto-detect akun CF)">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span>Ganti IP Massal</span>
+          </button>
+          <button class="btn btn-sm" id="btnPilotOpenCheckIp" title="Cek IP Publik, IP Origin CF &amp; deteksi profil akun CF">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <span>Cek IP &amp; Akun CF</span>
+          </button>
+        </div>
+      </div>
+
       <div style="display: grid; grid-template-columns: 380px 1fr; gap: 20px;">
 
         <!-- INPUT AREA (LEFT PANEL) -->
@@ -838,9 +868,6 @@
               </svg>
               <span>Masukkan ke Antrian Domain</span>
             </button>
-            <p style="font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 6px;">
-              Domain akan ditata ke tabel antrian di sebelah kanan sebelum dieksekusi.
-            </p>
           </div>
         </div>
 
@@ -886,29 +913,6 @@
                   <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                 </svg>
                 <span>Set SSL</span>
-              </button>
-              <button class="btn btn-sm" id="btnPilotOpenSubdomains" title="Buat A-Record banyak subdomain sekaligus lintas akun CF">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
-                  <path d="M12 5v14" />
-                  <path d="M5 12h14" />
-                </svg>
-                <span>Bulk Subdomain</span>
-              </button>
-              <button class="btn btn-sm" id="btnPilotOpenUpdateIp" title="Ganti / Update IP domain atau subdomain massal (auto-detect akun CF)">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
-                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                  <path d="M3 3v5h5" />
-                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-                  <path d="M16 16h5v5" />
-                </svg>
-                <span>Ganti IP Massal</span>
-              </button>
-              <button class="btn btn-sm" id="btnPilotOpenCheckIp" title="Cek IP Publik, IP Origin CF & deteksi profil akun CF">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-                <span>Cek IP &amp; Akun CF</span>
               </button>
               <button class="btn btn-sm btn-danger" id="btnPilotClearQueue" title="Kosongkan seluruh antrian saat ini">
                 <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
@@ -969,10 +973,7 @@
 
           <!-- FOOTER ACTIONS -->
           <div
-            style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-default); font-size: 12px;">
-            <div style="color: var(--text-muted); font-size: 11px;">
-              Periksa dan edit baris domain yang salah sebelum menekan tombol aksi.
-            </div>
+            style="display: flex; justify-content: flex-end; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-default); font-size: 12px;">
             <div style="display: flex; gap: 8px;">
               <button class="btn btn-sm btn-ghost" id="btnPilotCopyNs" disabled>
                 <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
@@ -1054,7 +1055,7 @@
       <!-- MAIN INDEXRADAR CARD -->
       <div class="card">
         <div class="card-title">
-          <span>Google SERP Index Checker (site:domain.com)</span>
+          <span>Pemeriksa Indeks Google (<code>site:</code>)</span>
           <div style="display: flex; align-items: center; gap: 10px;">
             <span class="badge badge-neutral" id="radar2CaptchaBalanceBadge">2Captcha: Mengecek...</span>
           </div>
@@ -1064,7 +1065,7 @@
           <!-- INPUT & CONFIG -->
           <div>
             <div class="form-group">
-              <label class="form-label">Daftar Domain yang Akan Dicek (1 per baris):</label>
+              <label class="form-label">Daftar Domain (1 per baris):</label>
               <textarea id="radarDomainsInput" class="textarea" rows="12"
                 placeholder="domain1.com&#10;domain2.com&#10;https://domain3.com/subpage"></textarea>
             </div>
@@ -1107,7 +1108,7 @@
                 </svg>
                 <span>Berhenti</span>
               </button>
-              <button class="btn btn-ghost" id="btnRadarReset" title="Reset antrean IndexRadar jika macet">
+              <button class="btn btn-ghost" id="btnRadarReset" title="Reset antrean">
                 <svg class="svg-icon" viewBox="0 0 24 24">
                   <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
                   <path d="M21 3v5h-5" />
@@ -1185,21 +1186,17 @@
         <!-- FORM TAMBAH AKUN BARU -->
         <div class="card">
           <div class="card-title">
-            <span>Tambah Akun Cloudflare Baru</span>
-            <span class="badge badge-success">Custom Token Aman</span>
+            <span>Tambah Akun Cloudflare</span>
+            <span class="badge badge-success">API Token</span>
           </div>
 
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.6;">
-            Buat 1 Custom API Token di Cloudflare pada kategori <strong>Zone</strong> (Scope: <strong>All
-              zones</strong>):<br>
-            Pilih izin: <code>DNS:Edit</code>, <code>Single Redirect:Edit</code>, <code>Zone:Edit</code>, dan
-            <code>Zone Settings:Edit</code>.<br>
-            <span style="color: var(--text-secondary); font-size: 11px;">(Izin kategori Account bersifat opsional dan
-              tidak wajib).</span>
+            Izin Custom API Token (Scope: <strong>All zones</strong>):
+            <code>DNS:Edit</code>, <code>Single Redirect:Edit</code>, <code>Zone:Edit</code>, <code>Zone Settings:Edit</code>.
           </p>
 
           <div class="form-group">
-            <label class="form-label">Nama Profil Akun (Bebas / Pengenal):</label>
+            <label class="form-label">Nama Profil:</label>
             <input type="text" id="accLabelInput" class="input" placeholder="contoh: Akun Utama 1">
           </div>
 
@@ -1263,7 +1260,7 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label">API Key 2Captcha (Untuk Auto-Solve Google CAPTCHA):</label>
+              <label class="form-label">API Key 2Captcha:</label>
               <div style="display: flex; gap: 8px; align-items: center;">
                 <input type="text" id="settingCaptchaKey" class="input" placeholder="Masukkan API Key 2Captcha..."
                   style="font-family: var(--font-mono); flex: 1;">
@@ -1298,8 +1295,8 @@
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;">
           <div>
             <div style="font-size: 16px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 10px;">
-              <span>Status Versi FlareSuite</span>
-              <span class="badge badge-neutral" id="logLocalVersionBadge">v2.1.0</span>
+              <span>Versi Aplikasi</span>
+              <span class="badge badge-neutral" id="logLocalVersionBadge">v2.1.3</span>
               <span id="logUpdateStatusBadge" class="badge badge-success">Memeriksa...</span>
             </div>
             <div id="logUpdateMeta" style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">
@@ -1307,8 +1304,8 @@
             </div>
           </div>
           <div style="display: flex; gap: 8px; align-items: center;">
-            <button type="button" class="btn btn-sm btn-ghost" id="btnCheckUpdateNow">Cek Update Sekarang</button>
-            <button type="button" class="btn btn-sm btn-primary" id="btnApplyUpdateFromLog" style="display: none;">Update Sekarang &amp; Restart</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnCheckUpdateNow">Cek Update</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnApplyUpdateFromLog" style="display: none;">Update &amp; Restart</button>
           </div>
         </div>
       </div>
@@ -1316,7 +1313,7 @@
       <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start;">
         <div class="card">
           <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-default);">
-            Riwayat Perubahan (Changelog)
+            Catatan Perubahan
           </div>
           <div id="changelogTimelineContainer" style="display: flex; flex-direction: column; gap: 14px;">
             <div style="color: var(--text-muted); font-size: 12px;">Memuat catatan update...</div>
@@ -1325,7 +1322,7 @@
 
         <div class="card">
           <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-default);">
-            Riwayat Commit Terbaru (Git)
+            Riwayat Commit
           </div>
           <div id="gitCommitsContainer" style="display: flex; flex-direction: column; gap: 8px;">
             <div style="color: var(--text-muted); font-size: 12px;">Memuat riwayat commit...</div>

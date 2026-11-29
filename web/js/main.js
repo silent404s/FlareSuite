@@ -379,7 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Restore saved active tab after page refresh
   try {
     const savedTab = localStorage.getItem('flaresuite_active_tab');
-    if (savedTab && ['redirect', 'checker', 'portfolio', 'pilot', 'indexradar', 'settings'].includes(savedTab)) {
+    if (savedTab && ['redirect', 'checker', 'portfolio', 'pilot', 'indexradar', 'settings', 'changelog'].includes(savedTab)) {
       switchTab(savedTab);
     }
   } catch (e) {}
@@ -2030,14 +2030,15 @@ async function viewZoneRules(zoneId, domainName) {
 async function deleteSingleZoneRedirect(zoneId, domainName, accountId) {
   showActionConfirmation({
     title: 'Hapus Aturan Redirect Cloudflare',
-    summary: `Apakah Anda yakin ingin menghapus seluruh redirect rules untuk domain <strong>${escapeHtml(domainName)}</strong>?`,
+    summary: `Apakah Anda yakin ingin menghapus aturan redirect untuk domain <strong>${escapeHtml(domainName)}</strong>?`,
     details: [`Domain: ${domainName}`, `Zone ID: ${zoneId}`],
-    warning: 'Hanya aturan redirect dengan label "FlareSuite" yang akan dihapus dari Cloudflare. Aturan di luar project FlareSuite akan tetap dipertahankan dengan aman.',
+    warning: 'Aturan dengan label "FlareSuite" akan langsung dihapus. Jika ditemukan aturan Non-FlareSuite (seperti "Redirect" / buatan manual), sistem akan meminta konfirmasi ulang.',
     confirmText: 'Ya, Hapus Redirect',
     confirmClass: 'btn-danger',
     onConfirm: async () => {
+      showRedirectProgress(`Menghapus redirect Cloudflare (${domainName})...`, 0, 1);
       try {
-        const res = await fetch('/api/redirect/delete-bulk', {
+        const res = await fetch('/api/redirect/delete-bulk/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2045,13 +2046,15 @@ async function deleteSingleZoneRedirect(zoneId, domainName, accountId) {
           }),
         });
         const data = await res.json();
-        if (res.ok) {
-          showToast(`Redirect untuk ${domainName} berhasil dihapus.`, 'success');
-          loadCachedDomains();
+        if (res.ok && data.task_id) {
+          state.activeDeleteBulkTaskId = data.task_id;
+          pollDeleteBulkStatus(data.task_id);
         } else {
+          hideRedirectProgress();
           showToast(data.error || 'Gagal menghapus redirect', 'error');
         }
       } catch (err) {
+        hideRedirectProgress();
         showToast(`Error: ${err.message}`, 'error');
       }
     }
@@ -2155,16 +2158,66 @@ function pollDeleteBulkStatus(taskId) {
         clearInterval(state.deleteBulkPollTimer);
         state.deleteBulkPollTimer = null;
         state.activeDeleteBulkTaskId = null;
-        updateRedirectProgressCompleted(`Selesai! ${task.deleted_rules_count || 0} redirect rules berhasil dihapus (${total} domain).`, total, total);
+        const foreignList = task.foreign_conflicts || [];
+        const delCount = task.deleted_rules_count || 0;
+        const summaryTxt = foreignList.length > 0
+          ? `Selesai! ${delCount} rule FlareSuite dihapus, ${foreignList.length} domain memiliki rule Non-FlareSuite.`
+          : `Selesai! ${delCount} redirect rules berhasil dihapus (${total} domain).`;
+        updateRedirectProgressCompleted(summaryTxt, total, total);
         if (!completionNotified) {
           completionNotified = true;
-          showToast(`Selesai! ${task.deleted_rules_count || 0} redirect rules berhasil dibersihkan dari Cloudflare.`, 'success');
+          showToast(summaryTxt, foreignList.length > 0 ? 'warning' : 'success');
         }
         state.selectedZoneIds.clear();
         updateSelectAllCheckbox();
         updateSelectedCountDisplay();
         loadCachedDomains();
-        setTimeout(() => hideRedirectProgress(), 4000);
+        setTimeout(() => hideRedirectProgress(), 3500);
+
+        if (foreignList.length > 0) {
+          const detailLines = [];
+          foreignList.forEach(item => {
+            (item.foreign_rules || []).forEach(fr => {
+              const rName = fr.description || '(Tanpa Nama)';
+              const rDest = fr.destination_url || '-';
+              detailLines.push(`${item.domain} — Rule: "${rName}" [${fr.status_code || 301}] → ${rDest}`);
+            });
+          });
+          const zonesRetry = foreignList.map(item => ({
+            zone_id: item.zone_id,
+            domain: item.domain,
+            account_id: item.account_id || ''
+          }));
+          showActionConfirmation({
+            title: 'Konfirmasi Hapus Rule Non-FlareSuite',
+            summary: `Ditemukan aturan redirect <strong>di luar FlareSuite</strong> pada <strong>${foreignList.length} domain</strong> (judul rule bukan "FlareSuite"). Apakah Anda ingin menghapus aturan tersebut juga?`,
+            details: detailLines,
+            warning: 'PERHATIAN: Aturan di atas bukan dibuat oleh FlareSuite (misal: berjudul "Redirect" atau buatan manual di Cloudflare). Pastikan Anda benar-benar ingin menghapusnya.',
+            confirmText: `Ya, Hapus Rule Asing (${foreignList.length} Domain)`,
+            confirmClass: 'btn-danger',
+            onConfirm: async () => {
+              showRedirectProgress(`Menghapus rule Non-FlareSuite (${zonesRetry[0].domain})...`, 0, zonesRetry.length);
+              try {
+                const res2 = await fetch('/api/redirect/delete-bulk/start', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ zones: zonesRetry, include_foreign: true }),
+                });
+                const d2 = await res2.json();
+                if (res2.ok && d2.task_id) {
+                  state.activeDeleteBulkTaskId = d2.task_id;
+                  pollDeleteBulkStatus(d2.task_id);
+                } else {
+                  hideRedirectProgress();
+                  showToast(d2.error || 'Gagal menghapus rule asing', 'error');
+                }
+              } catch (err2) {
+                hideRedirectProgress();
+                showToast(`Error: ${err2.message}`, 'error');
+              }
+            }
+          });
+        }
       } else if (task.status === 'error' || task.status === 'cancelled') {
         clearInterval(state.deleteBulkPollTimer);
         state.deleteBulkPollTimer = null;
@@ -5995,6 +6048,10 @@ async function fetchSystemUpdateStatus(force = false) {
     _lastUpdateStatusData = data;
     renderSystemUpdateUi(data);
 
+    if (data.checking_remote && !force) {
+      setTimeout(() => fetchSystemUpdateStatus(false), 2500);
+    }
+
     if (data.force_update) {
       // Sudah >= 7 hari belum update -> paksa update (tidak bisa ditutup)
       showForceUpdateModal(data, true);
@@ -6022,7 +6079,11 @@ function renderSystemUpdateUi(data) {
   const statusBadge = document.getElementById('logUpdateStatusBadge');
   const btnApplyLog = document.getElementById('btnApplyUpdateFromLog');
   if (statusBadge) {
-    if (data.force_update) {
+    if (data.checking_remote) {
+      statusBadge.className = 'badge badge-neutral';
+      statusBadge.textContent = 'Mengecek GitHub...';
+      if (btnApplyLog) btnApplyLog.style.display = 'none';
+    } else if (data.force_update) {
       statusBadge.className = 'badge badge-danger';
       statusBadge.textContent = `Wajib Update (v${data.remote_version})`;
       if (btnApplyLog) btnApplyLog.style.display = 'inline-flex';
@@ -6199,6 +6260,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('appVersionBadge')?.addEventListener('click', () => {
     document.getElementById('navTabChangelog')?.click();
+  });
+
+  document.getElementById('navTabChangelog')?.addEventListener('click', () => {
+    if (_lastUpdateStatusData) renderSystemUpdateUi(_lastUpdateStatusData);
+    fetchSystemUpdateStatus(false);
   });
 
   document.getElementById('btnCheckUpdateNow')?.addEventListener('click', async () => {

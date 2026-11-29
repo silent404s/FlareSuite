@@ -127,11 +127,50 @@ def test_registrar_base_redacts_sensitive_query_params():
     assert "ApiKey=***REDACTED***" in cleaned
 
 
-def test_system_update_status_endpoint_contract(live_server_port):
-    st, _, raw = _http_req(live_server_port, "GET", "/api/system/update-status")
+def test_system_update_status_endpoint_contract(live_server_port, monkeypatch):
+    import urllib.request
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: (_ for _ in ()).throw(OSError("offline test")))
+    st, _, raw = _http_req(live_server_port, "GET", "/api/system/update-status?force=1")
     assert st == 200
     data = json.loads(raw)
     assert "local_version" in data
     assert "grace_days_left" in data
     assert "force_update" in data
     assert isinstance(data.get("changelog"), list)
+
+
+def test_delete_matching_redirects_reports_and_deletes_foreign_rule(monkeypatch):
+    from src.cloudflare import redirects as rd
+
+    class DummyRule:
+        id = "r1"
+        description = "Redirect"
+        expression = 'http.host eq "movilfrit.com"'
+        destination_url = "https://example.org"
+        status_code = 301
+        enabled = True
+
+    deleted_ids = []
+    monkeypatch.setattr(rd, "get_zone_redirect_ruleset", lambda zid, account_id=None: ("rs1", [DummyRule()]))
+    monkeypatch.setattr(
+        rd,
+        "delete_redirect_rule",
+        lambda zone_id, ruleset_id, rule_id, account_id=None, allow_non_flaresuite=False: deleted_ids.append(
+            (rule_id, allow_non_flaresuite)
+        ),
+    )
+
+    res_safe = rd.delete_matching_redirects_for_domain(
+        zone_id="z1", source_domain="movilfrit.com", account_id="acc1", allow_non_flaresuite=False, return_details=True
+    )
+    assert res_safe["deleted"] == 0
+    assert len(res_safe["foreign_rules"]) == 1
+    assert res_safe["foreign_rules"][0]["description"] == "Redirect"
+    assert deleted_ids == []
+
+    res_force = rd.delete_matching_redirects_for_domain(
+        zone_id="z1", source_domain="movilfrit.com", account_id="acc1", allow_non_flaresuite=True, return_details=True
+    )
+    assert res_force["deleted"] == 1
+    assert res_force["foreign_rules"] == []
+    assert deleted_ids == [("r1", True)]

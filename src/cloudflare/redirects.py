@@ -682,11 +682,13 @@ def delete_matching_redirects_for_domain(
     source_domain: str = "",
     account_id: Optional[str] = None,
     hostname: Optional[str] = None,
-) -> int:
-    """Safely finds and deletes any matching redirect rules for a domain.
-    STRICT SAFETY RULE:
-    Only deletes rules whose template name / description is 'FlareSuite'.
-    Any rules belonging to outside projects or custom setups are strictly preserved.
+    allow_non_flaresuite: bool = False,
+    return_details: bool = False,
+):
+    """Safely finds and deletes matching redirect rules for a domain.
+    By default (allow_non_flaresuite=False), only deletes rules whose description
+    belongs to FlareSuite (or legacy generator), and reports any Non-FlareSuite
+    rules in `foreign_rules` so the UI can ask the user for explicit confirmation.
     """
     source_domain = source_domain or hostname or ""
     if not account_id:
@@ -696,20 +698,52 @@ def delete_matching_redirects_for_domain(
 
     ruleset_id, rules = get_zone_redirect_ruleset(zone_id, account_id=account_id)
     if not ruleset_id or not rules:
-        return 0
+        return {"deleted": 0, "foreign_rules": []} if return_details else 0
 
     norm_source = normalize_hostname(source_domain) if source_domain else ""
     deleted_count = 0
+    skipped_foreign: List[Dict[str, Any]] = []
+
     for r in rules:
-        # STRICT FILTER: Hanya rule buatan FlareSuite (atau legacy generator Redirect >) yang boleh dihapus
-        if not is_flaresuite_or_legacy_rule(r.description):
+        is_own = is_flaresuite_or_legacy_rule(r.description)
+        if not is_own:
+            if not allow_non_flaresuite:
+                skipped_foreign.append({
+                    "id": r.id,
+                    "description": r.description or "(Tanpa Nama)",
+                    "expression": r.expression,
+                    "destination_url": r.destination_url,
+                    "status_code": r.status_code,
+                    "enabled": r.enabled,
+                })
+                continue
+            # User explicitly confirmed deleting Non-FlareSuite rules on this zone
+            try:
+                delete_redirect_rule(
+                    zone_id=zone_id,
+                    ruleset_id=ruleset_id,
+                    rule_id=r.id,
+                    account_id=account_id,
+                    allow_non_flaresuite=True,
+                )
+                deleted_count += 1
+            except Exception as e:
+                print(f"[FlareRedirect] Gagal menghapus rule asing {r.id}: {e}", file=sys.stderr)
             continue
 
         if not norm_source or is_rule_matching_source(r, norm_source):
             try:
-                delete_redirect_rule(zone_id=zone_id, ruleset_id=ruleset_id, rule_id=r.id, account_id=account_id, allow_non_flaresuite=False)
+                delete_redirect_rule(
+                    zone_id=zone_id,
+                    ruleset_id=ruleset_id,
+                    rule_id=r.id,
+                    account_id=account_id,
+                    allow_non_flaresuite=False,
+                )
                 deleted_count += 1
             except Exception as e:
                 print(f"[FlareRedirect] Gagal menghapus rule {r.id}: {e}", file=sys.stderr)
 
+    if return_details:
+        return {"deleted": deleted_count, "foreign_rules": skipped_foreign}
     return deleted_count

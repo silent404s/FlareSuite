@@ -297,15 +297,95 @@ def _load_local_version_info() -> Dict[str, Any]:
     }
 
 
-def get_system_update_status(force: bool = False) -> Dict[str, Any]:
-    """Checks local version & git commit against GitHub main branch."""
-    now = time.time()
-    with _UPDATE_CACHE_LOCK:
-        if not force and _UPDATE_CACHE["data"] is not None and (now - _UPDATE_CACHE["ts"]) < 45:
-            return _UPDATE_CACHE["data"]
+_REMOTE_UPDATE_STATE: Dict[str, Any] = {
+    "ts": 0.0,
+    "checking": False,
+    "remote_version": "",
+    "remote_sha": "",
+    "remote_short_sha": "",
+    "remote_commit_msg": "",
+    "remote_commit_date": "",
+    "remote_commit_iso": "",
+    "remote_changelog": None,
+    "check_error": "",
+    "checked_at": "",
+}
 
+
+def _fetch_remote_github_status_sync(repo: str, branch: str) -> None:
+    """Fetches GitHub latest commit & version.json in parallel with tight 3.5s timeout."""
+    import urllib.request
+    now = time.time()
+
+    def _get_commit():
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/commits/{branch}",
+            headers={"User-Agent": "FlareSuite-Updater", "Accept": "application/vnd.github+json"},
+        )
+        with urllib.request.urlopen(req, timeout=3.5) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+    def _get_version():
+        v_url = f"https://raw.githubusercontent.com/{repo}/{branch}/version.json?t={int(now)}"
+        req_v = urllib.request.Request(v_url, headers={"User-Agent": "FlareSuite-Updater"})
+        with urllib.request.urlopen(req_v, timeout=3.5) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+    remote_sha = ""
+    remote_short_sha = ""
+    remote_commit_msg = ""
+    remote_commit_date = ""
+    remote_commit_iso = ""
+    remote_version = ""
+    remote_changelog = None
+    check_error = ""
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_commit = pool.submit(_get_commit)
+        f_ver = pool.submit(_get_version)
+        try:
+            cdata = f_commit.result(timeout=4.0)
+            remote_sha = str(cdata.get("sha") or "")
+            remote_short_sha = remote_sha[:7] if remote_sha else ""
+            commit_obj = cdata.get("commit") or {}
+            remote_commit_msg = str(commit_obj.get("message") or "").splitlines()[0]
+            raw_dt = str((commit_obj.get("committer") or {}).get("date") or "")
+            remote_commit_iso = raw_dt
+            if len(raw_dt) >= 10:
+                y, m, d = raw_dt[:10].split("-")
+                remote_commit_date = f"{d}/{m}/{y}"
+        except Exception as exc:
+            check_error = f"Gagal mengecek GitHub: {exc}"
+        try:
+            vdata = f_ver.result(timeout=4.0)
+            if isinstance(vdata, dict):
+                if vdata.get("version"):
+                    remote_version = str(vdata["version"])
+                if isinstance(vdata.get("changelog"), list) and vdata["changelog"]:
+                    remote_changelog = vdata["changelog"]
+        except Exception as exc:
+            logger.debug("Remote version.json fetch failed: %s", exc)
+
+    with _UPDATE_CACHE_LOCK:
+        _REMOTE_UPDATE_STATE.update({
+            "ts": time.time(),
+            "checking": False,
+            "remote_version": remote_version,
+            "remote_sha": remote_sha,
+            "remote_short_sha": remote_short_sha,
+            "remote_commit_msg": remote_commit_msg,
+            "remote_commit_date": remote_commit_date,
+            "remote_commit_iso": remote_commit_iso,
+            "remote_changelog": remote_changelog,
+            "check_error": check_error,
+            "checked_at": time.strftime("%d/%m/%Y %H:%M:%S"),
+        })
+
+
+def get_system_update_status(force: bool = False) -> Dict[str, Any]:
+    """Returns local version/changelog/git commits immediately; refreshes GitHub asynchronously unless force=True."""
     local_info = _load_local_version_info()
-    local_version = str(local_info.get("version") or "2.0.0")
+    local_version = str(local_info.get("version") or "2.1.3")
     repo = str(local_info.get("repo") or "silent404s/FlareSuite").strip()
     branch = str(local_info.get("branch") or "main").strip()
     local_changelog = local_info.get("changelog") if isinstance(local_info.get("changelog"), list) else []
@@ -317,13 +397,13 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
     git_commits: List[Dict[str, str]] = []
 
     if is_git_repo:
-        rc, out, _ = _run_git_cmd(["rev-parse", "HEAD"], timeout=5)
+        rc, out, _ = _run_git_cmd(["rev-parse", "HEAD"], timeout=3)
         if rc == 0 and out:
             local_sha = out
             local_short_sha = out[:7]
         rc_log, log_out, _ = _run_git_cmd(
             ["log", "-n", "15", "--pretty=format:%h|%ad|%s", "--date=format:%d/%m/%Y"],
-            timeout=5,
+            timeout=3,
         )
         if rc_log == 0 and log_out:
             for line in log_out.splitlines():
@@ -331,56 +411,36 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
                 if len(parts) == 3:
                     git_commits.append({"hash": parts[0], "date": parts[1], "message": parts[2]})
 
-    remote_version = local_version
-    remote_sha = ""
-    remote_short_sha = ""
-    remote_commit_msg = ""
-    remote_commit_date = ""
-    remote_commit_iso = ""
-    remote_changelog = local_changelog
-    check_error = ""
+    now = time.time()
+    if force:
+        _fetch_remote_github_status_sync(repo, branch)
+    else:
+        should_bg = False
+        with _UPDATE_CACHE_LOCK:
+            if (now - _REMOTE_UPDATE_STATE["ts"]) > 180 and not _REMOTE_UPDATE_STATE["checking"]:
+                _REMOTE_UPDATE_STATE["checking"] = True
+                should_bg = True
+        if should_bg:
+            threading.Thread(
+                target=_fetch_remote_github_status_sync, args=(repo, branch), daemon=True
+            ).start()
 
-    # 1. Fetch latest commit on GitHub branch
-    try:
-        import urllib.request
-        req = urllib.request.Request(
-            f"https://api.github.com/repos/{repo}/commits/{branch}",
-            headers={"User-Agent": "FlareSuite-Updater", "Accept": "application/vnd.github+json"},
-        )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            cdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            remote_sha = str(cdata.get("sha") or "")
-            remote_short_sha = remote_sha[:7] if remote_sha else ""
-            commit_obj = cdata.get("commit") or {}
-            remote_commit_msg = str(commit_obj.get("message") or "").splitlines()[0]
-            raw_dt = str((commit_obj.get("committer") or {}).get("date") or "")
-            remote_commit_iso = raw_dt
-            if len(raw_dt) >= 10:
-                y, m, d = raw_dt[:10].split("-")
-                remote_commit_date = f"{d}/{m}/{y}"
-    except Exception as exc:
-        check_error = f"Gagal mengecek GitHub: {exc}"
+    with _UPDATE_CACHE_LOCK:
+        rem = dict(_REMOTE_UPDATE_STATE)
 
-    # 2. Fetch remote version.json for latest version & changelog
-    try:
-        import urllib.request
-        v_url = f"https://raw.githubusercontent.com/{repo}/{branch}/version.json?t={int(now)}"
-        req_v = urllib.request.Request(v_url, headers={"User-Agent": "FlareSuite-Updater"})
-        with urllib.request.urlopen(req_v, timeout=6) as resp:
-            vdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            if isinstance(vdata, dict):
-                if vdata.get("version"):
-                    remote_version = str(vdata["version"])
-                if isinstance(vdata.get("changelog"), list) and vdata["changelog"]:
-                    remote_changelog = vdata["changelog"]
-    except Exception as exc:
-        logger.debug("Remote version.json fetch failed: %s", exc)
+    remote_version = rem["remote_version"] or local_version
+    remote_sha = rem["remote_sha"]
+    remote_short_sha = rem["remote_short_sha"]
+    remote_commit_msg = rem["remote_commit_msg"]
+    remote_commit_date = rem["remote_commit_date"]
+    remote_commit_iso = rem["remote_commit_iso"]
+    remote_changelog = rem["remote_changelog"] or local_changelog
+    check_error = rem["check_error"]
+    checking_remote = bool(rem["checking"] and rem["ts"] == 0.0)
 
     update_available = False
     if remote_sha and local_sha and remote_sha != local_sha and is_git_repo:
-        # Only flag update if remote_sha is NOT already an ancestor of local HEAD
-        # (prevents false positive when developer has unpushed local commits)
-        rc_anc, _, _ = _run_git_cmd(["merge-base", "--is-ancestor", remote_sha, "HEAD"], timeout=5)
+        rc_anc, _, _ = _run_git_cmd(["merge-base", "--is-ancestor", remote_sha, "HEAD"], timeout=3)
         if rc_anc != 0:
             update_available = True
     elif not is_git_repo and _parse_semver(remote_version) > _parse_semver(local_version):
@@ -400,7 +460,7 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
     grace_days_left = max(0, grace_days - days_since_release) if update_available else grace_days
     force_update = bool(update_available and days_since_release >= grace_days)
 
-    result = {
+    return {
         "local_version": local_version,
         "remote_version": remote_version,
         "local_sha": local_short_sha or "-",
@@ -410,6 +470,7 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
         "update_available": update_available,
         "force_update": force_update,
         "update_required": force_update,
+        "checking_remote": checking_remote,
         "days_since_release": days_since_release,
         "grace_days_left": grace_days_left,
         "is_git_repo": is_git_repo,
@@ -419,13 +480,8 @@ def get_system_update_status(force: bool = False) -> Dict[str, Any]:
         "remote_changelog": remote_changelog,
         "git_commits": git_commits,
         "check_error": check_error,
-        "checked_at": time.strftime("%d/%m/%Y %H:%M:%S"),
+        "checked_at": rem["checked_at"] or time.strftime("%d/%m/%Y %H:%M:%S"),
     }
-
-    with _UPDATE_CACHE_LOCK:
-        _UPDATE_CACHE["ts"] = now
-        _UPDATE_CACHE["data"] = result
-    return result
 
 
 def apply_system_git_update() -> Dict[str, Any]:
@@ -1253,6 +1309,7 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
         elif path == "/api/redirect/delete-bulk/start" or path == "/api/redirect/delete-bulk":
             zones_to_del = body.get("zones", [])
+            include_foreign = bool(body.get("include_foreign", False))
             if not zones_to_del:
                 self._send_error(400, "Daftar zones kosong")
                 return
@@ -1268,15 +1325,21 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                 "current_domain": zones_to_del[0].get("domain", "") if zones_to_del else "",
                 "deleted_rules_count": 0,
                 "processed_domains": 0,
+                "skipped_foreign": 0,
+                "foreign_conflicts": [],
+                "include_foreign": include_foreign,
                 "errors": [],
                 "processed_domain_names": [item.get("domain") for item in zones_to_del if item.get("domain")],
                 "cancelled": False,
             })
 
-            def run_delete_bulk(tid: str, zones_list: list):
+            def run_delete_bulk(tid: str, zones_list: list, allow_foreign: bool):
                 cached = config_manager.load_cached_domains().get("zones", [])
                 deleted_rules = 0
                 processed = 0
+                skipped_foreign = 0
+                foreign_conflicts = []
+                cleared_items = []
                 errors = []
                 try:
                     for idx, item in enumerate(zones_list, start=1):
@@ -1297,9 +1360,27 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
                         if zid:
                             try:
-                                num_del = delete_matching_redirects_for_domain(zone_id=zid, source_domain=dom, account_id=acc)
+                                del_res = delete_matching_redirects_for_domain(
+                                    zone_id=zid,
+                                    source_domain=dom,
+                                    account_id=acc,
+                                    allow_non_flaresuite=allow_foreign,
+                                    return_details=True,
+                                )
+                                num_del = del_res.get("deleted", 0)
+                                f_rules = del_res.get("foreign_rules", [])
                                 deleted_rules += num_del
                                 processed += 1
+                                if f_rules:
+                                    skipped_foreign += 1
+                                    foreign_conflicts.append({
+                                        "zone_id": zid,
+                                        "account_id": acc or "",
+                                        "domain": dom,
+                                        "foreign_rules": f_rules,
+                                    })
+                                else:
+                                    cleared_items.append({"zone_id": zid, "domain": dom})
                             except Exception as exc:
                                 errors.append(f"{dom}: {str(exc)}")
 
@@ -1308,41 +1389,46 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                                 TASKS[tid]["current"] = idx
                                 TASKS[tid]["deleted_rules_count"] = deleted_rules
                                 TASKS[tid]["processed_domains"] = processed
+                                TASKS[tid]["skipped_foreign"] = skipped_foreign
+                                TASKS[tid]["foreign_conflicts"] = foreign_conflicts
                                 TASKS[tid]["errors"] = errors
 
-                    # Update local cache
-                    cache = config_manager.load_cached_domains()
-                    t = cache.get("targets", {})
-                    rc = cache.get("redirect_checks", {})
-                    for item in zones_list:
-                        zid = item.get("zone_id")
-                        dom = (item.get("domain") or "").lower()
-                        if zid and zid in t:
-                            del t[zid]
-                        if dom and dom in t:
-                            del t[dom]
-                        if dom and dom in rc:
-                            rc[dom]["has_redirect"] = False
-                            rc[dom]["status_code"] = 200
-                            rc[dom]["target_url"] = ""
-                            rc[dom]["final_url"] = f"http://{dom}"
-                            rc[dom]["hops"] = 0
-                            rc[dom]["is_multiple"] = False
-                            rc[dom]["chain"] = []
-                    config_manager.save_cached_domains(cache.get("zones", []), targets=t, redirect_checks=rc, overwrite_maps=True)
+                    # Update local cache ONLY for domains without remaining foreign rules
+                    if cleared_items:
+                        cache = config_manager.load_cached_domains()
+                        t = cache.get("targets", {})
+                        rc = cache.get("redirect_checks", {})
+                        for item in cleared_items:
+                            zid = item.get("zone_id")
+                            dom = (item.get("domain") or "").lower()
+                            if zid and zid in t:
+                                del t[zid]
+                            if dom and dom in t:
+                                del t[dom]
+                            if dom and dom in rc:
+                                rc[dom]["has_redirect"] = False
+                                rc[dom]["status_code"] = 200
+                                rc[dom]["target_url"] = ""
+                                rc[dom]["final_url"] = f"http://{dom}"
+                                rc[dom]["hops"] = 0
+                                rc[dom]["is_multiple"] = False
+                                rc[dom]["chain"] = []
+                        config_manager.save_cached_domains(cache.get("zones", []), targets=t, redirect_checks=rc, overwrite_maps=True)
 
                     with TASKS_LOCK:
                         if tid in TASKS and not TASKS[tid].get("cancelled"):
                             TASKS[tid]["status"] = "completed"
                             TASKS[tid]["deleted_rules_count"] = deleted_rules
                             TASKS[tid]["processed_domains"] = processed
+                            TASKS[tid]["skipped_foreign"] = skipped_foreign
+                            TASKS[tid]["foreign_conflicts"] = foreign_conflicts
                 except Exception as exc:
                     with TASKS_LOCK:
                         if tid in TASKS and not TASKS[tid].get("cancelled"):
                             TASKS[tid]["status"] = "error"
                             TASKS[tid]["error"] = str(exc)
 
-            threading.Thread(target=run_delete_bulk, args=(task_id, zones_to_del), daemon=True).start()
+            threading.Thread(target=run_delete_bulk, args=(task_id, zones_to_del, include_foreign), daemon=True).start()
             self._send_json(200, {
                 "success": True,
                 "task_id": task_id,
