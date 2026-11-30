@@ -160,17 +160,19 @@ def get_cache_file_path() -> Path:
 def load_cached_domains() -> Dict[str, Any]:
     c_path = get_cache_file_path()
     if not c_path.is_file():
-        return {"zones": [], "targets": {}, "redirect_checks": {}, "updated_at": 0}
+        return {"zones": [], "targets": {}, "redirect_checks": {}, "ips": {}, "updated_at": 0}
 
     try:
         data = json.loads(c_path.read_text(encoding="utf-8"))
         if isinstance(data, dict) and "zones" in data:
+            if "ips" not in data or not isinstance(data["ips"], dict):
+                data["ips"] = {}
             return data
         if isinstance(data, list):
-            return {"zones": data, "targets": {}, "redirect_checks": {}, "updated_at": 0}
-        return {"zones": [], "targets": {}, "redirect_checks": {}, "updated_at": 0}
+            return {"zones": data, "targets": {}, "redirect_checks": {}, "ips": {}, "updated_at": 0}
+        return {"zones": [], "targets": {}, "redirect_checks": {}, "ips": {}, "updated_at": 0}
     except Exception:
-        return {"zones": [], "targets": {}, "redirect_checks": {}, "updated_at": 0}
+        return {"zones": [], "targets": {}, "redirect_checks": {}, "ips": {}, "updated_at": 0}
 
 
 def save_cached_domains(
@@ -178,6 +180,7 @@ def save_cached_domains(
     targets: Optional[dict] = None,
     redirect_checks: Optional[dict] = None,
     overwrite_maps: bool = False,
+    ips: Optional[dict] = None,
 ) -> bool:
     c_path = get_cache_file_path()
     try:
@@ -186,6 +189,7 @@ def save_cached_domains(
             if overwrite_maps:
                 existing_targets = targets if targets is not None else existing.get("targets", {})
                 existing_checks = redirect_checks if redirect_checks is not None else existing.get("redirect_checks", {})
+                existing_ips = ips if ips is not None else existing.get("ips", {})
             else:
                 existing_targets = existing.get("targets", {})
                 if targets:
@@ -195,10 +199,15 @@ def save_cached_domains(
                 if redirect_checks:
                     existing_checks.update(redirect_checks)
 
+                existing_ips = existing.get("ips", {})
+                if ips:
+                    existing_ips.update(ips)
+
             payload = {
                 "zones": zones,
                 "targets": existing_targets,
                 "redirect_checks": existing_checks,
+                "ips": existing_ips,
                 "updated_at": int(time.time()),
             }
             _atomic_write_text(c_path, json.dumps(payload, indent=2, ensure_ascii=False))

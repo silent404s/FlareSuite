@@ -685,6 +685,96 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             cache = config_manager.load_cached_domains()
             self._send_json(200, cache)
 
+        elif path == "/api/domain/dns-info":
+            zid = qs.get("zone_id", [""])[0].strip()
+            dom = qs.get("domain", [""])[0].strip().lower()
+            acc_id = qs.get("account_id", [""])[0].strip() or None
+            if not zid and not dom:
+                self._send_error(400, "Parameter zone_id atau domain wajib diisi")
+                return
+            try:
+                cache = config_manager.load_cached_domains()
+                zones_cached = cache.get("zones", [])
+                matched_z = None
+                for z in zones_cached:
+                    if (zid and z.get("id") == zid) or (dom and (z.get("name") or "").lower() == dom):
+                        matched_z = z
+                        break
+                if not zid and matched_z:
+                    zid = matched_z.get("id", "")
+                if not dom and matched_z:
+                    dom = (matched_z.get("name") or "").lower()
+                if not acc_id and matched_z:
+                    acc_id = matched_z.get("account_id") or None
+                acc_label = (matched_z.get("account_label") if matched_z else None) or acc_id or "-"
+
+                if not zid:
+                    found_acc, found_lbl, found_z, err_m = find_zone_across_accounts(dom, cached_zones=zones_cached)
+                    if not found_z:
+                        self._send_error(404, err_m or "Zone tidak ditemukan di Cloudflare")
+                        return
+                    zid = get_zone_attr(found_z, "id")
+                    acc_id = acc_id or found_acc
+                    acc_label = found_lbl or acc_label
+                    matched_z = found_z
+
+                all_recs = get_dns_records(zid, account_id=acc_id)
+                dns_rows = []
+                apex_ips = []
+                apex_proxied = None
+                for r in all_recs:
+                    rtype = (r.get("type") or "").upper()
+                    rname = (r.get("name") or "").lower()
+                    rcontent = str(r.get("content") or "")
+                    rprox = bool(r.get("proxied"))
+                    if rtype in ("A", "AAAA", "CNAME"):
+                        dns_rows.append({
+                            "id": r.get("id", ""),
+                            "type": rtype,
+                            "name": rname,
+                            "content": rcontent,
+                            "proxied": rprox,
+                        })
+                    if rtype == "A" and rname == dom and rcontent:
+                        apex_ips.append(rcontent)
+                        if apex_proxied is None:
+                            apex_proxied = rprox
+
+                ipv4_str = ", ".join(apex_ips) if apex_ips else ""
+                raw_ns = (
+                    getattr(matched_z, "name_servers", None)
+                    if hasattr(matched_z, "name_servers")
+                    else (matched_z.get("name_servers") if isinstance(matched_z, dict) else None)
+                )
+                ns_list = [str(x) for x in raw_ns if x] if isinstance(raw_ns, (list, tuple)) else []
+                if not ns_list and zid:
+                    try:
+                        from src.cloudflare.client import cf_client
+                        zd = cf_client.request("GET", f"zones/{zid}", account_id=acc_id)
+                        ns_list = zd.get("result", {}).get("name_servers", []) or []
+                    except Exception:
+                        pass
+
+                # Persist apex IP to local cache for instant 0ms search
+                if dom and ipv4_str:
+                    try:
+                        config_manager.save_cached_domains(zones_cached, ips={dom: ipv4_str})
+                    except Exception:
+                        pass
+
+                self._send_json(200, {
+                    "domain": dom,
+                    "zone_id": zid,
+                    "account_id": acc_id or "",
+                    "account_label": acc_label,
+                    "ipv4": ipv4_str or "-",
+                    "proxied": apex_proxied,
+                    "records": dns_rows,
+                    "nameservers": ns_list,
+                })
+            except Exception as exc:
+                self._send_error(500, str(exc))
+
         elif path == "/api/system/update-status":
             force_check = qs.get("force", ["0"])[0] in ("1", "true", "yes")
             self._send_json(200, get_system_update_status(force=force_check))
@@ -2154,6 +2244,17 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                     TASKS[tid]["cancelled"] = True
                     TASKS[tid]["status"] = "cancelled"
             self._send_json(200, {"success": True})
+
+        elif path == "/api/pilot/task/clear":
+            with TASKS_LOCK:
+                to_remove = [
+                    k for k, v in TASKS.items()
+                    if v.get("mode") in ("add_zones", "point_ip", "set_ssl", "nameservers", "add_zone", "upsert_dns")
+                    and v.get("status") != "running"
+                ]
+                for k in to_remove:
+                    TASKS.pop(k, None)
+            self._send_json(200, {"success": True, "cleared": len(to_remove)})
 
         elif path == "/api/system/apply-update":
             res = apply_system_git_update()

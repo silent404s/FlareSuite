@@ -153,11 +153,27 @@ def point_domain_ip(
     res_www = None
     if point_www and not norm_domain.startswith("www."):
         www_host = f"www.{norm_domain}"
+        # Remove conflicting A/AAAA records on www before upserting CNAME
+        for conflict_type in ("A", "AAAA"):
+            try:
+                existing_conflicts = get_dns_records(
+                    zone_id, name=www_host, record_type=conflict_type, account_id=account_id
+                )
+                for rec in existing_conflicts:
+                    rec_id = rec.get("id")
+                    if rec_id:
+                        cf_client.request(
+                            "DELETE",
+                            f"zones/{zone_id}/dns_records/{rec_id}",
+                            account_id=account_id,
+                        )
+            except Exception:
+                pass
         res_www = upsert_dns_record(
             zone_id=zone_id,
-            record_type="A",
+            record_type="CNAME",
             name=www_host,
-            content=target_ip,
+            content=norm_domain,
             proxied=proxied,
             ttl=1,
             account_id=account_id,

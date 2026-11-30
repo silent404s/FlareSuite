@@ -736,6 +736,7 @@ async function loadCachedDomains() {
     const data = await res.json();
     state.domains = data.zones || [];
     state.targets = data.targets || {};
+    state.ips = data.ips || {};
     state.redirectChecks = data.redirect_checks || {};
     populateAccountFilter();
     updateKpis();
@@ -760,7 +761,9 @@ function getFilteredDomains() {
       const matchApex = apexQ && (name === apexQ || name.includes(apexQ));
       const matchSub = cleanQ && cleanQ.endsWith('.' + name);
       const matchAcc = (d.account_label || '').toLowerCase().includes(q);
-      return matchRaw || matchClean || matchApex || matchSub || matchAcc;
+      const cachedIp = ((state.ips && state.ips[name]) || '').toLowerCase();
+      const matchIp = cachedIp && cachedIp.includes(q);
+      return matchRaw || matchClean || matchApex || matchSub || matchAcc || matchIp;
     });
   }
 
@@ -884,7 +887,7 @@ function renderDomainsTable() {
   if (pageItems.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">
+        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 40px;">
           Tidak ada domain ditemukan yang sesuai dengan kriteria filter atau pencarian Anda.
         </td>
       </tr>
@@ -933,6 +936,9 @@ function renderDomainsTable() {
           <span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(name)}" title="Klik untuk copy ${escapeHtml(name)}">${escapeHtml(name)}</span>
         </td>
         <td style="color: var(--text-muted); font-size: 12px;">${escapeHtml(accLabel)}</td>
+        <td style="text-align: center;">
+          <button type="button" class="btn btn-sm btn-ghost btn-check-domain-ip" data-zid="${escapeHtml(zid)}" data-name="${escapeHtml(name)}" data-acc="${escapeHtml(d.account_id || '')}" title="${state.ips && state.ips[name.toLowerCase()] ? 'IP: ' + escapeHtml(state.ips[name.toLowerCase()]) + ' (klik detail)' : 'Cek IP &amp; DNS'}" style="padding: 2px 8px; height: 24px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em;">CEK</button>
+        </td>
         <td>${statusBadge}</td>
         <td style="font-family: var(--font-mono); font-size: 12px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${target !== '-' ? escapeHtml(target) : ''}">
           ${target !== '-' ? `
@@ -949,8 +955,8 @@ function renderDomainsTable() {
         </td>
         <td style="text-align: right;">
           <div style="display: inline-flex; gap: 6px;">
-            <button class="btn btn-sm btn-ghost btn-action-copy" data-name="${name}" title="Copy domain ${name}">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <button class="btn btn-sm btn-ghost btn-action-subdomain" data-name="${escapeHtml(name)}" title="Buat Subdomain untuk ${escapeHtml(name)}">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
             </button>
             <button class="btn btn-sm btn-ghost btn-action-trace" data-name="${name}" title="Lacak Live">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1340,7 +1346,38 @@ function initRedirectEventListeners() {
   });
 
   document.getElementById('btnOpenBulkModal')?.addEventListener('click', () => {
+    const gt = document.getElementById('bulkGlobalTargetInput');
+    const ci = document.getElementById('bulkCustomItemsInput');
+    const pp = document.getElementById('bulkPreservePathCheck');
+    const fp = document.getElementById('bulkForeignRulePolicySelect');
+    if (gt) gt.value = '';
+    if (ci) ci.value = '';
+    if (pp) pp.checked = false;
+    if (fp) fp.value = 'skip';
     openModal('modalBulkRedirect');
+  });
+
+  // Toolbar: Ganti IP & Subdomain langsung dari tabel Redirect
+  document.getElementById('btnRedirectBulkUpdateIp')?.addEventListener('click', () => {
+    const selectedNames = [];
+    state.selectedZoneIds.forEach(zid => {
+      const d = (state.domains || []).find(x => x.id === zid);
+      if (d && d.name) selectedNames.push(d.name);
+    });
+    const ta = document.getElementById('pilotUpdateIpInput');
+    if (ta && selectedNames.length > 0) ta.value = selectedNames.join('\n');
+    openModal('modalPilotUpdateIp');
+  });
+
+  document.getElementById('btnRedirectBulkSubdomain')?.addEventListener('click', () => {
+    const selectedNames = [];
+    state.selectedZoneIds.forEach(zid => {
+      const d = (state.domains || []).find(x => x.id === zid);
+      if (d && d.name) selectedNames.push(d.name);
+    });
+    const rootsInput = document.getElementById('pilotSubGenRoots');
+    if (rootsInput && selectedNames.length > 0) rootsInput.value = selectedNames.join(', ');
+    openModal('modalPilotSubdomains');
   });
 
   // Single Redirect Submit
@@ -1762,6 +1799,10 @@ function pollBulkRedirectStatus(taskId) {
         state.selectedZoneIds.clear();
         updateSelectAllCheckbox();
         updateSelectedCountDisplay();
+        const gt = document.getElementById('bulkGlobalTargetInput');
+        const ci = document.getElementById('bulkCustomItemsInput');
+        if (gt) gt.value = '';
+        if (ci) ci.value = '';
         loadCachedDomains();
 
         if (task.foreign_conflicts && task.foreign_conflicts.length > 0) {
@@ -2171,6 +2212,10 @@ function pollDeleteBulkStatus(taskId) {
         state.selectedZoneIds.clear();
         updateSelectAllCheckbox();
         updateSelectedCountDisplay();
+        const gt = document.getElementById('bulkGlobalTargetInput');
+        const ci = document.getElementById('bulkCustomItemsInput');
+        if (gt) gt.value = '';
+        if (ci) ci.value = '';
         loadCachedDomains();
         setTimeout(() => hideRedirectProgress(), 3500);
 
@@ -2266,10 +2311,19 @@ function initPilotEventListeners() {
       warning: 'Seluruh daftar domain di tabel antrian akan dibersihkan.',
       confirmText: 'Ya, Kosongkan Antrian',
       confirmClass: 'btn-danger',
-      onConfirm: () => {
+      onConfirm: async () => {
         state.pilotQueue = [];
+        const progBox = document.getElementById('pilotProgressBox');
+        if (progBox) progBox.style.display = 'none';
+        try {
+          await fetch('/api/pilot/task/clear', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+          });
+        } catch (e) {}
         renderPilotQueueTable();
-        showToast('Antrian FlarePilot telah dikosongkan.', 'info');
+        showToast('Antrian Pointer Domain telah dikosongkan.', 'info');
       }
     });
   });
@@ -2281,19 +2335,27 @@ function initPilotEventListeners() {
       return;
     }
 
-    const missingIp = state.pilotQueue.filter(q => !q.ip || !q.ip.trim());
-    if (missingIp.length > 0) {
-      showToast(`Ada ${missingIp.length} domain tanpa Target IP di antrian! Atur Target IP default atau edit per domain.`, 'warning');
+    const pendingItems = getPendingPilotQueueItems();
+    if (pendingItems.length === 0) {
+      showToast('Semua domain di antrian sudah berstatus Sukses. Tambahkan domain baru atau edit IP jika ingin memproses ulang.', 'info');
       return;
     }
 
-    const details = state.pilotQueue.map(q => `${q.domain} -> ${q.ip} (${q.profile || 'auto'}${q.proxied ? ', Proxy' : ''})`);
+    const missingIp = pendingItems.filter(q => !q.ip || !q.ip.trim());
+    if (missingIp.length > 0) {
+      showToast(`Ada ${missingIp.length} domain tanpa Target IP! Atur Target IP default atau edit per domain.`, 'warning');
+      return;
+    }
+
+    const skippedOk = state.pilotQueue.length - pendingItems.length;
+    const skipNote = skippedOk > 0 ? ` (${skippedOk} domain yang sudah Sukses dilewati)` : '';
+    const details = pendingItems.map(q => `${q.domain} -> ${q.ip} (${q.profile || 'auto'}${q.proxied ? ', Proxy' : ''})`);
     showActionConfirmation({
       title: 'Konfirmasi Pointing IP (A Record)',
-      summary: `Anda akan menjalankan <strong>Pointing IP</strong> untuk <strong>${state.pilotQueue.length} domain</strong> di antrian.`,
+      summary: `Anda akan menjalankan <strong>Pointing IP</strong> untuk <strong>${pendingItems.length} domain</strong>${skipNote}.`,
       details: details,
       warning: 'Perubahan A Record di Cloudflare akan langsung diterapkan secara live dan mengarahkan trafik domain ke IP tujuan.',
-      confirmText: `Ya, Jalankan Pointing (${state.pilotQueue.length} Domain)`,
+      confirmText: `Ya, Jalankan Pointing (${pendingItems.length} Domain)`,
       confirmClass: 'btn-primary',
       onConfirm: () => executePilotOperation('point_ip')
     });
@@ -2306,13 +2368,19 @@ function initPilotEventListeners() {
       return;
     }
 
-    const details = state.pilotQueue.map(q => `${q.domain} (${q.profile || 'auto'})`);
+    const pendingItems = getPendingPilotQueueItems();
+    if (pendingItems.length === 0) {
+      showToast('Semua domain di antrian sudah berstatus Sukses.', 'info');
+      return;
+    }
+
+    const details = pendingItems.map(q => `${q.domain} (${q.profile || 'auto'})`);
     showActionConfirmation({
       title: 'Konfirmasi Bulk Add Zones',
-      summary: `Anda akan mendaftarkan <strong>${state.pilotQueue.length} zone/domain baru</strong> ke akun Cloudflare.`,
+      summary: `Anda akan mendaftarkan <strong>${pendingItems.length} zone/domain baru</strong> ke akun Cloudflare.`,
       details: details,
       warning: 'Zone baru akan dibuat di Cloudflare. Pastikan domain belum terdaftar pada akun lain.',
-      confirmText: `Ya, Daftarkan Zones (${state.pilotQueue.length} Domain)`,
+      confirmText: `Ya, Daftarkan Zones (${pendingItems.length} Domain)`,
       confirmClass: 'btn-primary',
       onConfirm: () => executePilotOperation('add_zones')
     });
@@ -2325,10 +2393,16 @@ function initPilotEventListeners() {
       return;
     }
 
+    const pendingItems = getPendingPilotQueueItems();
+    if (pendingItems.length === 0) {
+      showToast('Semua domain di antrian sudah berstatus Sukses.', 'info');
+      return;
+    }
+
     showActionConfirmation({
       title: 'Konfirmasi Pengaturan SSL Cloudflare',
-      summary: `Ubah mode SSL ke <strong>Flexible</strong> dan aktifkan <strong>Always Use HTTPS</strong> untuk <strong>${state.pilotQueue.length} domain</strong> di antrian?`,
-      details: state.pilotQueue.map(q => q.domain),
+      summary: `Ubah mode SSL ke <strong>Flexible</strong> dan aktifkan <strong>Always Use HTTPS</strong> untuk <strong>${pendingItems.length} domain</strong> di antrian?`,
+      details: pendingItems.map(q => q.domain),
       warning: 'Konfigurasi SSL seluruh zone terkait di Cloudflare akan diperbarui.',
       confirmText: 'Ya, Terapkan SSL',
       confirmClass: 'btn-primary',
@@ -2343,10 +2417,16 @@ function initPilotEventListeners() {
       return;
     }
 
+    const pendingItems = getPendingPilotQueueItems();
+    if (pendingItems.length === 0) {
+      showToast('Semua domain di antrian sudah berstatus Sukses.', 'info');
+      return;
+    }
+
     showActionConfirmation({
       title: 'Konfirmasi Ekstrak Nameservers',
-      summary: `Ambil data Nameserver resmi Cloudflare untuk <strong>${state.pilotQueue.length} domain</strong> di antrian?`,
-      details: state.pilotQueue.map(q => q.domain),
+      summary: `Ambil data Nameserver resmi Cloudflare untuk <strong>${pendingItems.length} domain</strong> di antrian?`,
+      details: pendingItems.map(q => q.domain),
       warning: 'Sistem akan mengecek zone Cloudflare dan mengambil NS resmi untuk setiap domain.',
       confirmText: 'Ya, Ambil Nameservers',
       confirmClass: 'btn-primary',
@@ -2606,6 +2686,8 @@ function editPilotQueueIp(index) {
     confirmText: 'Simpan IP',
     onConfirm: (newIp) => {
       state.pilotQueue[index].ip = (newIp || '').trim();
+      state.pilotQueue[index].status = 'pending';
+      state.pilotQueue[index].detail = 'IP diubah, menunggu eksekusi';
       renderPilotQueueTable();
     },
   });
@@ -2617,9 +2699,22 @@ function removePilotQueueItem(index) {
   renderPilotQueueTable();
 }
 
+function getPendingPilotQueueItems() {
+  return (state.pilotQueue || []).filter(item => {
+    const st = String(item.status || 'pending').toLowerCase();
+    return st !== 'success';
+  });
+}
+
 async function executePilotOperation(mode) {
   if (!state.pilotQueue || state.pilotQueue.length === 0) {
     showToast('Antrian domain kosong!', 'warning');
+    return;
+  }
+
+  const targetQueue = getPendingPilotQueueItems();
+  if (targetQueue.length === 0) {
+    showToast('Semua domain di antrian sudah berstatus Sukses.', 'info');
     return;
   }
 
@@ -2629,14 +2724,14 @@ async function executePilotOperation(mode) {
   const autoSsl = document.getElementById('pilotAutoSslCheck')?.checked ?? true;
   const alwaysHttps = document.getElementById('pilotAlwaysHttpsCheck')?.checked ?? true;
 
-  // Mark all queue items as running
-  state.pilotQueue.forEach(item => {
+  // Mark ONLY pending/failed items as running (preserve already succeeded items)
+  targetQueue.forEach(item => {
     item.status = 'running';
     item.detail = 'Sedang diproses...';
   });
   renderPilotQueueTable();
 
-  const items = state.pilotQueue.map(q => ({
+  const items = targetQueue.map(q => ({
     domain: q.domain,
     ip: q.ip,
     profile: q.profile
@@ -2652,7 +2747,7 @@ async function executePilotOperation(mode) {
     always_https: alwaysHttps,
   };
 
-  showToast(`Menjalankan tugas FlarePilot (${mode}) untuk ${items.length} domain...`, 'info');
+  showToast(`Menjalankan tugas Pointer Domain (${mode}) untuk ${items.length} domain...`, 'info');
   document.getElementById('btnPilotCancelTask').style.display = 'inline-flex';
 
   try {
@@ -2666,13 +2761,13 @@ async function executePilotOperation(mode) {
       state.pilotTaskId = data.task_id;
       startPilotPolling(data.task_id);
     } else {
-      showToast(data.error || 'Gagal memulai tugas FlarePilot', 'error');
-      state.pilotQueue.forEach(item => { item.status = 'pending'; item.detail = 'Gagal memulai'; });
+      showToast(data.error || 'Gagal memulai tugas Pointer Domain', 'error');
+      targetQueue.forEach(item => { item.status = 'pending'; item.detail = 'Gagal memulai'; });
       renderPilotQueueTable();
     }
   } catch (err) {
     showToast(`Error: ${err.message}`, 'error');
-    state.pilotQueue.forEach(item => { item.status = 'pending'; item.detail = 'Error koneksi'; });
+    targetQueue.forEach(item => { item.status = 'pending'; item.detail = 'Error koneksi'; });
     renderPilotQueueTable();
   }
 }
@@ -3171,7 +3266,7 @@ function renderRadarTable(results) {
   if (results.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">
+        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 40px;">
           Antrian kosong.
         </td>
       </tr>
@@ -6371,9 +6466,192 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 // ==========================================
-// GLOBAL CLICK-TO-COPY DOMAIN HANDLER
+// GLOBAL CLICK-TO-COPY DOMAIN & QUICK IP POPUP HANDLER
 // ==========================================
+let _activeDnsInfoCtx = null;
+
+async function openDomainDnsInfoModal(zoneId, domainName, accountId) {
+  _activeDnsInfoCtx = { zoneId, domainName, accountId };
+  const titleEl = document.getElementById('dnsInfoModalDomain');
+  const accEl = document.getElementById('dnsInfoModalAccBadge');
+  const loadEl = document.getElementById('dnsInfoLoadingBox');
+  const contentEl = document.getElementById('dnsInfoContentBox');
+  const newIpEl = document.getElementById('dnsInfoNewIpInput');
+  const subPrefEl = document.getElementById('dnsInfoSubPrefix');
+  const subIpEl = document.getElementById('dnsInfoSubIp');
+
+  if (titleEl) titleEl.textContent = domainName;
+  if (accEl) accEl.textContent = '...';
+  if (loadEl) { loadEl.style.display = 'block'; loadEl.textContent = `Memuat IP & DNS untuk ${domainName}...`; }
+  if (contentEl) contentEl.style.display = 'none';
+  if (newIpEl) newIpEl.value = '';
+  if (subPrefEl) subPrefEl.value = '';
+  if (subIpEl) subIpEl.value = '';
+
+  openModal('modalDomainDnsInfo');
+
+  try {
+    const q = new URLSearchParams({ zone_id: zoneId || '', domain: domainName || '', account_id: accountId || '' });
+    const res = await fetch(`/api/domain/dns-info?${q.toString()}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal memuat DNS');
+
+    if (accEl) accEl.textContent = data.account_label || '-';
+    const copyIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+
+    const ipWrap = document.getElementById('dnsInfoIpChipWrap');
+    const ipv4 = data.ipv4 && data.ipv4 !== '-' ? data.ipv4 : '';
+    if (ipv4) {
+      if (!state.ips) state.ips = {};
+      state.ips[domainName.toLowerCase()] = ipv4;
+      if (subIpEl) subIpEl.value = ipv4.split(',')[0].trim();
+      const proxBadge = data.proxied === true
+        ? '<span class="status-dot redirect" title="Proxied (CDN ON)" style="margin-right:6px;"></span>'
+        : (data.proxied === false ? '<span class="status-dot neutral" title="DNS Only" style="margin-right:6px;"></span>' : '');
+      if (ipWrap) {
+        ipWrap.innerHTML = `<div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">${proxBadge}<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(ipv4)}" onclick="copyPilotNsChip(this)" title="Klik untuk copy IP">${copyIconSvg}<span style="font-size:13px; font-weight:500;">${escapeHtml(ipv4)}</span></button></div>`;
+      }
+    } else if (ipWrap) {
+      ipWrap.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">Belum ada A Record apex</span>';
+    }
+
+    const nsWrap = document.getElementById('dnsInfoNsWrap');
+    if (nsWrap) {
+      const nsList = (data.nameservers || []).slice(0, 2);
+      nsWrap.innerHTML = nsList.length
+        ? nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" onclick="copyPilotNsChip(this)" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')
+        : '<span style="font-size:12px; color:var(--text-muted);">-</span>';
+    }
+
+    const tbody = document.getElementById('dnsInfoRecordsBody');
+    if (tbody) {
+      const recs = data.records || [];
+      tbody.innerHTML = recs.length
+        ? recs.map(r => `
+            <tr>
+              <td><span class="badge badge-neutral" style="font-size:10px;">${escapeHtml(r.type)}</span></td>
+              <td><span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(r.name)}" title="Klik untuk copy">${escapeHtml(r.name)}</span></td>
+              <td><span class="domain-copyable" data-copy-domain="${escapeHtml(r.content)}" title="Klik untuk copy" style="font-size:12px; color:#e5e7eb;">${escapeHtml(r.content)}</span></td>
+              <td style="text-align:center;"><span class="status-dot ${r.proxied ? 'redirect' : 'neutral'}" title="${r.proxied ? 'Proxied' : 'DNS Only'}"></span></td>
+            </tr>`).join('')
+        : '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:16px;">Belum ada A / CNAME record.</td></tr>';
+    }
+
+    if (loadEl) loadEl.style.display = 'none';
+    if (contentEl) contentEl.style.display = 'block';
+  } catch (err) {
+    if (loadEl) loadEl.textContent = `Gagal memuat info DNS: ${err.message}`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btnDnsInfoUpdateIp')?.addEventListener('click', async () => {
+    if (!_activeDnsInfoCtx) return;
+    const newIp = document.getElementById('dnsInfoNewIpInput')?.value?.trim() || '';
+    if (!newIp) { showToast('Masukkan IPv4 baru terlebih dahulu.', 'warning'); return; }
+    const btn = document.getElementById('btnDnsInfoUpdateIp');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    try {
+      const res = await fetch('/api/pilot/update-ip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: [{ domain: _activeDnsInfoCtx.domainName, ip: newIp }],
+          default_ip: newIp,
+          proxied: true,
+          update_www: true
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal update IP');
+      _pollPilotToolTask(data.task_id, {
+        toolKey: 'quick_dns_ip',
+        onDone: (t) => {
+          if (btn) { btn.disabled = false; btn.textContent = 'Simpan IP'; }
+          if (t.failed > 0) {
+            showToast((t.errors && t.errors[0]) || 'Gagal memperbarui IP.', 'error');
+          } else {
+            showToast(`IP ${_activeDnsInfoCtx.domainName} diperbarui ke ${newIp}.`, 'success');
+            openDomainDnsInfoModal(_activeDnsInfoCtx.zoneId, _activeDnsInfoCtx.domainName, _activeDnsInfoCtx.accountId);
+          }
+        },
+        onError: (msg) => {
+          if (btn) { btn.disabled = false; btn.textContent = 'Simpan IP'; }
+          showToast(msg, 'error');
+        }
+      });
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan IP'; }
+      showToast(err.message || 'Gagal update IP.', 'error');
+    }
+  });
+
+  document.getElementById('btnDnsInfoAddSub')?.addEventListener('click', async () => {
+    if (!_activeDnsInfoCtx) return;
+    const pref = (document.getElementById('dnsInfoSubPrefix')?.value || '').trim().toLowerCase().replace(/^\.+|\.+$/g, '');
+    const ip = (document.getElementById('dnsInfoSubIp')?.value || '').trim();
+    if (!pref || !ip) { showToast('Isi prefix subdomain dan IPv4 terlebih dahulu.', 'warning'); return; }
+    const fullSub = pref.includes('.') ? pref : `${pref}.${_activeDnsInfoCtx.domainName}`;
+    const btn = document.getElementById('btnDnsInfoAddSub');
+    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+    try {
+      const res = await fetch('/api/pilot/subdomains', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: [{ subdomain: fullSub, ip }], default_ip: ip, proxied: true })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menambah subdomain');
+      _pollPilotToolTask(data.task_id, {
+        toolKey: 'quick_dns_sub',
+        onDone: (t) => {
+          if (btn) { btn.disabled = false; btn.textContent = 'Tambah'; }
+          if (t.failed > 0) {
+            showToast((t.errors && t.errors[0]) || 'Gagal menambah subdomain.', 'error');
+          } else {
+            showToast(`Subdomain ${fullSub} → ${ip} berhasil dibuat.`, 'success');
+            openDomainDnsInfoModal(_activeDnsInfoCtx.zoneId, _activeDnsInfoCtx.domainName, _activeDnsInfoCtx.accountId);
+          }
+        },
+        onError: (msg) => {
+          if (btn) { btn.disabled = false; btn.textContent = 'Tambah'; }
+          showToast(msg, 'error');
+        }
+      });
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Tambah'; }
+      showToast(err.message || 'Gagal menambah subdomain.', 'error');
+    }
+  });
+});
+
 document.addEventListener('click', (e) => {
+  const subBtn = e.target.closest('.btn-action-subdomain');
+  if (subBtn) {
+    e.preventDefault();
+    const dom = (subBtn.getAttribute('data-name') || '').trim();
+    const rootsInput = document.getElementById('pilotSubGenRoots');
+    const subIp = document.getElementById('pilotSubDefaultIp');
+    const ta = document.getElementById('pilotSubdomainsInput');
+    if (rootsInput && dom) rootsInput.value = dom;
+    if (ta) ta.value = '';
+    const cachedIp = (state.ips && dom && state.ips[dom.toLowerCase()]) ? state.ips[dom.toLowerCase()].split(',')[0].trim() : '';
+    if (subIp && cachedIp) subIp.value = cachedIp;
+    openModal('modalPilotSubdomains');
+    return;
+  }
+
+  const cekBtn = e.target.closest('.btn-check-domain-ip');
+  if (cekBtn) {
+    e.preventDefault();
+    openDomainDnsInfoModal(
+      cekBtn.getAttribute('data-zid') || '',
+      cekBtn.getAttribute('data-name') || '',
+      cekBtn.getAttribute('data-acc') || ''
+    );
+    return;
+  }
+
   const el = e.target.closest('.domain-copyable');
   if (!el) return;
   const dom = (el.getAttribute('data-copy-domain') || el.textContent || '').trim();

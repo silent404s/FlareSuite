@@ -1,11 +1,31 @@
 {
-  "version": "2.1.3",
+  "version": "2.2.0",
   "app_name": "FlareSuite",
-  "release_name": "Non-FlareSuite Rule Delete Confirmation",
-  "build_date": "28/11/2026",
+  "release_name": "Quick IP Popup (CEK), Inline Subdomain & IP Management in Redirect",
+  "build_date": "30/11/2026",
   "repo": "silent404s/FlareSuite",
   "branch": "main",
   "changelog": [
+    {
+      "version": "2.2.0",
+      "date": "30/11/2026",
+      "title": "Popup Cek IP Ringkas, Ganti IP & Subdomain Langsung di Menu Redirect",
+      "changes": [
+        "Menambahkan tombol ringkas 'CEK' di tabel menu Redirect untuk melihat & copy IPv4, Nameservers, daftar DNS Record (A/CNAME), Ganti IP cepat, dan Tambah Subdomain langsung dalam 1 popup tanpa melebarkan tabel.",
+        "Menyimpan cache IPv4 lokal di domains_cache.json sehingga kotak pencarian menu Redirect kini dapat mencari berdasarkan domain, akun, maupun IPv4 secara instan (0ms).",
+        "Menambahkan tombol Ganti IP dan Subdomain langsung di toolbar menu Redirect (otomatis mengisi domain yang dicentang di tabel).",
+        "Memperbaiki responsivitas grid Pointer Domain dan tombol Kosongkan agar permanen di server."
+      ]
+    },
+    {
+      "version": "2.1.4",
+      "date": "29/11/2026",
+      "title": "Reset Otomatis Form Bulk Redirect & CNAME untuk Subdomain www",
+      "changes": [
+        "Mengosongkan otomatis form Pasang Bulk 301 Redirect setelah proses selesai maupun saat modal dibuka kembali agar tidak ada sisa input sebelumnya.",
+        "Mengubah pointing subdomain www pada Pointer Domain dari A Record menjadi CNAME yang mengarah ke root domain (otomatis membersihkan record A/AAAA www yang bentrok terlebih dahulu)."
+      ]
+    },
     {
       "version": "2.1.3",
       "date": "28/11/2026",

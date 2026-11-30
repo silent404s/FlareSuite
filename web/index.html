@@ -180,6 +180,22 @@
               </svg>
               <span>Single Redirect</span>
             </button>
+            <button class="btn" id="btnRedirectBulkUpdateIp" title="Ganti IP domain terpilih (atau masukkan daftar)">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                <path d="M16 16h5v5" />
+              </svg>
+              <span>Ganti IP</span>
+            </button>
+            <button class="btn" id="btnRedirectBulkSubdomain" title="Buat subdomain baru untuk domain terpilih">
+              <svg class="svg-icon" viewBox="0 0 24 24">
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+              <span>Subdomain</span>
+            </button>
             <button class="btn" id="btnCheckLiveAll">
               <svg class="svg-icon" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="2" />
@@ -270,7 +286,7 @@
         style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--border-subtle); padding: 10px;">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1;">
           <div style="position: relative; min-width: 200px; flex: 1; max-width: 280px;">
-            <input type="text" id="domainSearchInput" class="input" placeholder="Cari domain sumber (asal)..."
+            <input type="text" id="domainSearchInput" class="input" placeholder="Cari domain, akun, atau IPv4..."
               style="width: 100%;">
           </div>
           <div
@@ -357,6 +373,7 @@
               </th>
               <th>Nama Domain / Zone</th>
               <th>Akun Cloudflare</th>
+              <th style="width: 60px; text-align: center;">IP</th>
               <th>Live Status (HTTP Tracer)</th>
               <th>Target Pengalihan (301)</th>
               <th style="text-align: right;">Aksi</th>
@@ -364,7 +381,7 @@
           </thead>
           <tbody id="domainsTableBody">
             <tr>
-              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">
+              <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 40px;">
                 Memuat data domain...
               </td>
             </tr>
@@ -807,7 +824,7 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 380px 1fr; gap: 20px;">
+      <div class="pilot-workspace-grid">
 
         <!-- INPUT AREA (LEFT PANEL) -->
         <div class="card" style="display: flex; flex-direction: column;">
@@ -945,18 +962,18 @@
 
           <!-- QUEUE DATA TABLE -->
           <div class="table-container"
-            style="flex: 1; max-height: calc(100vh - 390px); min-height: 400px; overflow-y: auto;">
+            style="flex: 1; max-height: calc(100vh - 390px); min-height: 360px; overflow: auto;">
             <table class="table pilot-compact-table" id="tablePilotQueue">
               <thead>
                 <tr>
-                  <th style="width: 34px; text-align: center;">No</th>
-                  <th style="min-width: 155px;">Domain</th>
-                  <th style="width: 150px;">Target IPv4</th>
-                  <th style="width: 100px;">Profil CF</th>
-                  <th style="width: 90px;">Status</th>
-                  <th style="min-width: 240px;">Nameservers <span style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span></th>
-                  <th style="min-width: 150px;">Keterangan</th>
-                  <th style="width: 46px; text-align: right;">Aksi</th>
+                  <th style="width: 32px; text-align: center;">No</th>
+                  <th style="min-width: 135px;">Domain</th>
+                  <th style="width: 135px;">Target IPv4</th>
+                  <th style="width: 80px;">Profil CF</th>
+                  <th style="width: 80px;">Status</th>
+                  <th style="min-width: 195px;">Nameservers <span style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span></th>
+                  <th style="min-width: 130px;">Keterangan</th>
+                  <th style="width: 44px; text-align: right;">Aksi</th>
                 </tr>
               </thead>
               <tbody id="pilotQueueTableBody">
@@ -2216,6 +2233,74 @@
               <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 28px;">Masukkan daftar domain di atas lalu klik <strong>Mulai Cek IP &amp; CF</strong>.</td></tr>
             </tbody>
           </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: QUICK DOMAIN IP & DNS INFO (CEK)    -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalDomainDnsInfo">
+    <div class="modal-content" style="max-width: 660px; width: 95%;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-default);">
+        <h3 style="font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+          <span id="dnsInfoModalDomain" class="domain-text">domain.com</span>
+          <span id="dnsInfoModalAccBadge" class="badge badge-neutral">-</span>
+        </h3>
+        <button class="btn btn-sm btn-ghost modal-close">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 18px; max-height: 76vh; overflow-y: auto;">
+        <div id="dnsInfoLoadingBox" style="text-align: center; color: var(--text-muted); padding: 28px; font-size: 13px;">
+          Memuat informasi IP &amp; DNS dari Cloudflare...
+        </div>
+        <div id="dnsInfoContentBox" style="display: none;">
+          <!-- IPv4 + QUICK UPDATE IP -->
+          <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; margin-bottom: 14px; background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px;">
+            <div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">IPv4 Origin (klik copy)</div>
+              <div id="dnsInfoIpChipWrap"></div>
+            </div>
+            <div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Ganti IP Cepat</div>
+              <div style="display: flex; gap: 6px;">
+                <input type="text" id="dnsInfoNewIpInput" class="input" placeholder="IPv4 baru..." style="height: 30px; font-size: 12px; font-family: var(--font-mono);">
+                <button type="button" class="btn btn-sm btn-primary" id="btnDnsInfoUpdateIp" style="white-space: nowrap;">Simpan IP</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- NAMESERVERS -->
+          <div style="margin-bottom: 14px;">
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Nameservers Cloudflare (klik copy)</div>
+            <div id="dnsInfoNsWrap" class="pilot-ns-wrap"></div>
+          </div>
+
+          <!-- QUICK ADD SUBDOMAIN -->
+          <div style="margin-bottom: 14px; background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px;">
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Tambah Subdomain (A Record)</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: center;">
+              <input type="text" id="dnsInfoSubPrefix" class="input" placeholder="Prefix (cth: m, login)" style="height: 30px; font-size: 12px;">
+              <input type="text" id="dnsInfoSubIp" class="input" placeholder="Target IPv4" style="height: 30px; font-size: 12px; font-family: var(--font-mono);">
+              <button type="button" class="btn btn-sm btn-primary" id="btnDnsInfoAddSub">Tambah</button>
+            </div>
+          </div>
+
+          <!-- DNS RECORDS LIST -->
+          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Daftar DNS Record (A / AAAA / CNAME)</div>
+          <div class="table-container" style="max-height: 220px; overflow-y: auto;">
+            <table class="table pilot-compact-table">
+              <thead>
+                <tr>
+                  <th style="width: 60px;">Tipe</th>
+                  <th>Host / Subdomain</th>
+                  <th>Target / IP</th>
+                  <th style="width: 72px; text-align: center;">Proxy</th>
+                </tr>
+              </thead>
+              <tbody id="dnsInfoRecordsBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
