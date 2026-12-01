@@ -139,11 +139,14 @@ def create_headless_driver(proxy: Optional[str] = None) -> Tuple[Any, str]:
 
 def parse_google_result(driver: Any, domain: str) -> Tuple[str, str, str]:
     """Analyzes Google SERP for query site:domain.
+    Prioritizes actual visible organic links belonging to `domain` inside #rso/#search
+    before checking visible body text for un-indexed messages (never matching raw JS/script templates).
     Returns: (status, pages_str, detail_msg)
     """
     try:
         page_source = driver.page_source.lower()
         current_url = driver.current_url.lower()
+        clean_dom = clean_domain(domain)
 
         # 1. Check CAPTCHA / Unusual traffic
         if "unusual traffic" in page_source or "sorry/index" in current_url or "g-recaptcha" in page_source:
@@ -159,12 +162,61 @@ def parse_google_result(driver: Any, domain: str) -> Tuple[str, str, str]:
                     if b.is_displayed():
                         b.click()
                         time.sleep(1.5)
-                        page_source = driver.page_source.lower()
                         break
             except Exception:
                 pass
 
-        # 3. Check Un-indexed patterns
+        # 3. Extract visible organic result links belonging to the target domain FIRST
+        matched_urls = set()
+        try:
+            anchor_els = driver.find_elements(By.CSS_SELECTOR, "#rso a[href], #search a[href], div.g a[href]")
+            for a in anchor_els:
+                href = (a.get_attribute("href") or "").strip()
+                if not href or not href.startswith(("http://", "https://")):
+                    continue
+                host = (urlparse(href).hostname or "").lower()
+                if not host or host.endswith("google.com") or host.endswith("googleusercontent.com") or host.endswith("gstatic.com"):
+                    continue
+                if clean_dom and (host == clean_dom or host.endswith("." + clean_dom)):
+                    matched_urls.add(href)
+        except Exception:
+            pass
+
+        # 4. Read #result-stats if present
+        stats_pages = None
+        stats_zero = False
+        try:
+            stats_elements = driver.find_elements(By.ID, "result-stats")
+            if stats_elements:
+                raw_text = (stats_elements[0].get_attribute("textContent") or "").strip()
+                if re.search(r"\b0\s+(results|hasil)\b", raw_text, re.IGNORECASE):
+                    stats_zero = True
+                else:
+                    before_paren = raw_text.split("(")[0]
+                    num_match = re.search(r"([\d\.,\s]+)\s*(?:results|hasil)", before_paren, re.IGNORECASE)
+                    if num_match:
+                        p_str = re.sub(r"\s+", "", num_match.group(1).strip())
+                        if p_str and p_str != "0":
+                            stats_pages = p_str
+        except Exception:
+            pass
+
+        # If real organic links for this domain exist on the page, it is definitely INDEXED
+        if len(matched_urls) > 0:
+            if stats_pages:
+                return ("INDEX", stats_pages, f"{stats_pages} hasil ditemukan")
+            return ("INDEX", f"{len(matched_urls)}+", f"Ditemukan {len(matched_urls)}+ halaman terindeks")
+
+        if stats_pages and not stats_zero:
+            return ("INDEX", stats_pages, f"{stats_pages} hasil ditemukan")
+
+        # 5. Only check VISIBLE body text (not raw page_source JS templates) for un-indexed messages
+        visible_text = ""
+        try:
+            visible_text = (driver.find_element(By.TAG_NAME, "body").text or "").lower()
+        except Exception:
+            visible_text = ""
+
         unindex_keywords = [
             "did not match any documents",
             "tidak cocok dengan dokumen",
@@ -172,39 +224,17 @@ def parse_google_result(driver: Any, domain: str) -> Tuple[str, str, str]:
             "no results found for",
             "tidak ada hasil untuk",
             "did not match any search results",
+            "penelusuran anda - site:",
+            "your search - site:",
         ]
         for kw in unindex_keywords:
-            if kw in page_source:
+            if kw in visible_text:
                 return ("NO INDEX", "0", "Tidak ditemukan di indeks Google")
 
-        # 4. Check result-stats
-        stats_elements = driver.find_elements(By.ID, "result-stats")
-        if stats_elements:
-            raw_text = stats_elements[0].get_attribute("textContent").strip()
-            if re.search(r"\b0\s+(results|hasil)\b", raw_text, re.IGNORECASE):
-                return ("NO INDEX", "0", "0 Hasil")
+        if stats_zero:
+            return ("NO INDEX", "0", "0 Hasil")
 
-            before_paren = raw_text.split("(")[0]
-            num_match = re.search(r"([\d\.,\s]+)\s*(?:results|hasil)", before_paren, re.IGNORECASE)
-            if num_match:
-                pages_str = num_match.group(1).strip()
-                pages_str = re.sub(r"\s+", "", pages_str)
-                if pages_str and pages_str != "0":
-                    return ("INDEX", pages_str, f"{pages_str} hasil ditemukan")
-                elif pages_str == "0":
-                    return ("NO INDEX", "0", "0 Hasil")
-            elif raw_text:
-                clean_txt = raw_text.split("(")[0].replace("About", "").replace("Sekitar", "").strip()
-                return ("INDEX", clean_txt, f"Terindeks ({clean_txt})")
-
-        # 5. Check organic search items
-        search_items = driver.find_elements(
-            By.CSS_SELECTOR, "div.g, div.MjjYud, div[data-sokoban-container], #search"
-        )
-        if len(search_items) > 0:
-            return ("INDEX", f"{len(search_items)}+", f"Ditemukan {len(search_items)}+ halaman")
-
-        return ("NO INDEX", "0", "Halaman kosong / tidak ada hasil")
+        return ("NO INDEX", "0", "Tidak ada hasil organik untuk domain ini")
     except Exception as exc:
         return ("FAILED", "N/A", f"Error analisa: {str(exc)[:50]}")
 
@@ -468,6 +498,16 @@ class IndexRadarSupervisor:
 
                 if not typed:
                     driver.get(search_url)
+                else:
+                    # Wait briefly until URL reflects the new domain query; fallback to direct get if Enter didn't navigate
+                    nav_ok = False
+                    for _ in range(8):
+                        time.sleep(0.35)
+                        if domain.lower() in (driver.current_url or "").lower():
+                            nav_ok = True
+                            break
+                    if not nav_ok:
+                        driver.get(search_url)
 
                 time.sleep(random.uniform(2.0, 3.0))
                 status, pages, detail = parse_google_result(driver, domain)

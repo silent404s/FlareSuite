@@ -1465,7 +1465,7 @@ async function quickTraceDomain(domain) {
 async function submitSingleRedirect() {
   const source = document.getElementById('singleSourceInput')?.value.trim();
   const target = document.getElementById('singleTargetInput')?.value.trim();
-  const coverage = document.getElementById('singleCoverageSelect')?.value || 'both';
+  const coverage = document.getElementById('singleCoverageSelect')?.value || 'all';
   const preserve = document.getElementById('singlePreservePathCheck')?.checked || false;
 
   if (!source || !target) {
@@ -3033,6 +3033,30 @@ async function startIndexRadar() {
 }
 
 // IndexRadar Visual Progress Functions
+function _setRadarLiveStatusPill(mode, text) {
+  const pill = document.getElementById('radarLiveStatusPill');
+  const dot = document.getElementById('radarLiveStatusDot');
+  const txt = document.getElementById('radarLiveStatusText');
+  if (!pill || !dot || !txt) return;
+  txt.textContent = text;
+  if (mode === 'running') {
+    pill.className = 'badge badge-warning';
+    dot.className = 'status-dot redirect';
+  } else if (mode === 'done') {
+    pill.className = 'badge badge-success';
+    dot.className = 'status-dot ok';
+  } else if (mode === 'paused') {
+    pill.className = 'badge badge-neutral';
+    dot.className = 'status-dot neutral';
+  } else if (mode === 'stopped') {
+    pill.className = 'badge badge-danger';
+    dot.className = 'status-dot error';
+  } else {
+    pill.className = 'badge badge-neutral';
+    dot.className = 'status-dot neutral';
+  }
+}
+
 function showRadarProgress(label, current, total) {
   const box = document.getElementById('radarProgressBox');
   const lbl = document.getElementById('radarProgressLabel');
@@ -3051,12 +3075,17 @@ function showRadarProgress(label, current, total) {
   }
   if (dot) dot.className = 'status-dot redirect';
 
+  _setRadarLiveStatusPill(
+    label.includes('Dijeda') ? 'paused' : 'running',
+    label.includes('Dijeda') ? `Dijeda — ${current}/${total} (${pct}%)` : `Berjalan — ${current}/${total} (${pct}%)`
+  );
+
   // Global header indicator
   const gBadge = document.getElementById('globalTaskBadge');
   const gLabel = document.getElementById('globalTaskLabel');
   if (gBadge && gLabel) {
     gBadge.style.display = 'inline-flex';
-    gLabel.textContent = `IndexRadar: ${current}/${total} (${pct}%)`;
+    gLabel.textContent = `Domain Radar: ${current}/${total} (${pct}%)`;
   }
 }
 
@@ -3077,23 +3106,19 @@ function updateRadarProgressCompleted(label, total, indexed, unindexed) {
   }
   if (dot) dot.className = 'status-dot ok';
 
+  _setRadarLiveStatusPill('done', `Selesai — ${total}/${total} (${indexed} INDEX, ${unindexed} NO INDEX)`);
+
   // Global header indicator
   const gBadge = document.getElementById('globalTaskBadge');
   const gLabel = document.getElementById('globalTaskLabel');
   if (gBadge && gLabel) {
-    gLabel.textContent = `IndexRadar: Selesai (${total} Domain)`;
+    gLabel.textContent = `Domain Radar: Selesai (${total} Domain)`;
     setTimeout(() => {
       if (!isAnyBackgroundTaskRunning()) {
         gBadge.style.display = 'none';
       }
     }, 4000);
   }
-
-  setTimeout(() => {
-    if (!state.isRadarRunning) {
-      box.style.display = 'none';
-    }
-  }, 5000);
 }
 
 function startIndexRadarStatusPolling() {
@@ -3235,6 +3260,7 @@ async function resetIndexRadar() {
       renderRadarTable([]);
       const box = document.getElementById('radarProgressBox');
       if (box) box.style.display = 'none';
+      _setRadarLiveStatusPill('idle', 'Siap');
       const gBadge = document.getElementById('globalTaskBadge');
       if (gBadge && !isAnyBackgroundTaskRunning()) gBadge.style.display = 'none';
       const btnStart = document.getElementById('btnRadarStart');

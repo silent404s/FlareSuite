@@ -1,11 +1,30 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.2",
   "app_name": "FlareSuite",
-  "release_name": "Quick IP Popup (CEK), Inline Subdomain & IP Management in Redirect",
-  "build_date": "30/11/2026",
+  "release_name": "All Incoming Requests Default for Cloudflare 301 Redirects",
+  "build_date": "01/12/2026",
   "repo": "silent404s/FlareSuite",
   "branch": "main",
   "changelog": [
+    {
+      "version": "2.2.2",
+      "date": "01/12/2026",
+      "title": "Default Redirect Cloudflare ke Mode All Incoming Requests",
+      "changes": [
+        "Mengubah default ekspresi redirect root domain (Bulk & Single Redirect) menjadi All incoming requests (expression: true) di Cloudflare agar lebih bersih dan mencakup seluruh trafik.",
+        "Khusus redirect subdomain (sub.domain.com) tetap otomatis menggunakan filter host spesifik (http.host eq \"sub.domain.com\")."
+      ]
+    },
+    {
+      "version": "2.2.1",
+      "date": "30/11/2026",
+      "title": "Perbaikan Akurasi Domain Radar (Google SERP) & Indikator Status Live",
+      "changes": [
+        "Memperbaiki false-negative 'NO INDEX' pada Domain Radar: deteksi kini memprioritaskan link organik nyata yang cocok dengan domain di #rso/#search sebelum mengecek teks visible body (tidak lagi tertipu template JS di page_source Google).",
+        "Memastikan navigasi query site:domain benar-benar berpindah halaman sebelum dianalisis agar tidak terbaca hasil domain sebelumnya.",
+        "Menambahkan badge status live permanen (Siap / Berjalan X/Y / Dijeda / Selesai) tepat di atas tabel hasil Domain Radar dan tidak lagi menyembunyikan progress bar saat selesai."
+      ]
+    },
     {
       "version": "2.2.0",
       "date": "30/11/2026",

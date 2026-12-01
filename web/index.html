@@ -1139,8 +1139,14 @@
 
           <!-- RESULTS TABLE & EXPORT -->
           <div style="display: flex; flex-direction: column;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-              <div style="font-weight: 600; font-size: 13px;">Hasil Pengecekan Real-Time:</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div style="font-weight: 600; font-size: 13px;">Hasil Pengecekan Real-Time</div>
+                <span id="radarLiveStatusPill" class="badge badge-neutral" style="display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px;">
+                  <span class="status-dot neutral" id="radarLiveStatusDot"></span>
+                  <span id="radarLiveStatusText">Siap</span>
+                </span>
+              </div>
               <div style="display: flex; gap: 8px;">
                 <button class="btn btn-sm btn-ghost" id="btnRadarCopyIndexed">
                   <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
@@ -1373,7 +1379,8 @@
         <div class="form-group">
           <label class="form-label">Cakupan Pengalihan:</label>
           <select id="singleCoverageSelect" class="select">
-            <option value="both">Both Apex & WWW (domain.com & www.domain.com)</option>
+            <option value="all" selected>All Incoming Requests (Semua trafik zone)</option>
+            <option value="both">Apex &amp; WWW saja (domain.com &amp; www.domain.com)</option>
             <option value="apex">Apex Only (domain.com saja)</option>
             <option value="subdomain">Subdomain (khusus subdomain)</option>
           </select>

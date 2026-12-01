@@ -134,7 +134,7 @@ def _execute_single_redirect_item(
     matching_zone = next((z for z in cached_zones if get_zone_attr(z, "id") == zid), None)
     zone_name = (get_zone_attr(matching_zone, "name") if matching_zone else "").lower()
     is_subdomain = bool(zone_name and norm_source and norm_source != zone_name and norm_source != f"www.{zone_name}")
-    coverage = "apex" if is_subdomain else "both"
+    coverage = "apex" if is_subdomain else "all"
 
     norm_dest, _ = validate_destination_url(dest, source_host=source)
     create_redirect_rule(
@@ -1229,7 +1229,8 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             zone_id = body.get("zone_id", "").strip()
             source = body.get("source", "").strip()
             target = body.get("target", "").strip()
-            coverage = body.get("coverage", "both")
+            coverage = body.get("coverage", "all")
+            effective_coverage = "apex" if coverage == "subdomain" else coverage
             preserve = bool(body.get("preserve_path", False))
             account_id = body.get("account_id")
             foreign_policy = (body.get("foreign_rule_policy") or "skip").strip().lower()
@@ -1244,7 +1245,7 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                     zone_id=zone_id,
                     source_hostname=source,
                     destination_url=norm_target,
-                    coverage=coverage,
+                    coverage=effective_coverage,
                     status_code=301,
                     preserve_path=preserve,
                     account_id=account_id,

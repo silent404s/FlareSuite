@@ -486,14 +486,25 @@ def create_redirect_rule(
             foreign_rules=foreign_details,
         )
 
-    # Keep DUPLICATE behavior strictly without auto-upgrading 302 -> 301 when target URL is identical
+    # Keep DUPLICATE behavior strictly without auto-upgrading 302 -> 301 when target URL is identical,
+    # while allowing existing 301 custom-filter rules to upgrade cleanly to All incoming requests ('true').
     if conflict_info["status"] == "DUPLICATE" and not foreign_rules:
-        return {
-            "success": True,
-            "status": "DUPLICATE_SKIPPED",
-            "message": conflict_info["message"],
-            "rule_id": matching_rules[0].id if matching_rules else None,
-        }
+        existing_rule = matching_rules[0] if matching_rules else None
+        existing_expr = (existing_rule.expression or "").strip() if existing_rule else ""
+        desired_expr = (payload.get("expression") or "").strip()
+        is_expr_upgrade_on_301 = (
+            existing_rule is not None
+            and existing_rule.status_code == 301
+            and desired_expr == "true"
+            and existing_expr != "true"
+        )
+        if not is_expr_upgrade_on_301:
+            return {
+                "success": True,
+                "status": "DUPLICATE_SKIPPED",
+                "message": conflict_info["message"],
+                "rule_id": existing_rule.id if existing_rule else None,
+            }
 
     # Clean prior matching rules / anomalies if requested
     if clean_conflicts and matching_rules and ruleset_id:
