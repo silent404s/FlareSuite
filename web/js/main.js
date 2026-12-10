@@ -6748,9 +6748,13 @@ function _loadAbuseBrandProfile() {
     const saved = JSON.parse(localStorage.getItem('flaresuite_abuse_brand') || '{}');
     const nameEl = document.getElementById('abuseBrandName');
     const urlEl = document.getElementById('abuseBrandUrl');
+    const emailEl = document.getElementById('abuseBrandEmail');
+    const proofEl = document.getElementById('abuseBrandProof');
     const reasonEl = document.getElementById('abuseReasonType');
     if (nameEl && saved.name) nameEl.value = saved.name;
     if (urlEl && saved.url) urlEl.value = saved.url;
+    if (emailEl && saved.email) emailEl.value = saved.email;
+    if (proofEl && saved.proof) proofEl.value = saved.proof;
     if (reasonEl && saved.reason) reasonEl.value = saved.reason;
   } catch (e) {}
 }
@@ -6760,6 +6764,8 @@ function _saveAbuseBrandProfile() {
     localStorage.setItem('flaresuite_abuse_brand', JSON.stringify({
       name: (document.getElementById('abuseBrandName')?.value || '').trim(),
       url: (document.getElementById('abuseBrandUrl')?.value || '').trim(),
+      email: (document.getElementById('abuseBrandEmail')?.value || '').trim(),
+      proof: (document.getElementById('abuseBrandProof')?.value || '').trim(),
       reason: document.getElementById('abuseReasonType')?.value || 'phishing',
     }));
   } catch (e) {}
@@ -6767,7 +6773,7 @@ function _saveAbuseBrandProfile() {
 
 function initAbuseRadarEventListeners() {
   _loadAbuseBrandProfile();
-  ['abuseBrandName', 'abuseBrandUrl', 'abuseReasonType'].forEach(id => {
+  ['abuseBrandName', 'abuseBrandUrl', 'abuseBrandEmail', 'abuseBrandProof', 'abuseReasonType'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', _saveAbuseBrandProfile);
     document.getElementById(id)?.addEventListener('input', _saveAbuseBrandProfile);
   });
@@ -7032,6 +7038,8 @@ function openAbuseTemplateModal(domain) {
   if (!rec) return;
   const brandName = (document.getElementById('abuseBrandName')?.value || '').trim() || '[NAMA BRAND ANDA]';
   const brandUrl = (document.getElementById('abuseBrandUrl')?.value || '').trim() || 'https://[domain-asli-anda.com]';
+  const brandEmail = (document.getElementById('abuseBrandEmail')?.value || '').trim();
+  const brandProof = (document.getElementById('abuseBrandProof')?.value || '').trim();
   const reasonKey = document.getElementById('abuseReasonType')?.value || 'phishing';
 
   const reasonLabelMap = {
@@ -7049,27 +7057,37 @@ function openAbuseTemplateModal(domain) {
   if (titleEl) titleEl.textContent = `Template Laporan Abuse — ${domain}`;
   if (subjEl) subjEl.value = `URGENT Abuse Report: ${reasonLabel} targeting ${brandName} (${domain})`;
 
+  const proofText = brandProof
+    ? brandProof
+    : `We are the legitimate owner/authorized representative of "${brandName}" (${brandUrl}). Although public WHOIS records may be redacted for privacy, we can immediately verify ownership via official domain email or a DNS TXT record on ${brandUrl} upon request.`;
+
   const lines = [
     'Dear Trust & Safety / Abuse Team,',
     '',
-    `We are reporting the following malicious domain for ${reasonLabel} targeting our official brand "${brandName}":`,
+    `We are the legitimate owner / authorized brand protection team for "${brandName}" (${brandUrl}). We are formally reporting the following unauthorized domain for ${reasonLabel}:`,
     '',
-    `- Infringing / Phishing Domain : https://${domain}`,
-    `- Official Brand Name          : ${brandName}`,
-    `- Official Website             : ${brandUrl}`,
+    '=== REPORTED INFRINGING DOMAIN ===',
+    `- Phishing / Infringing URL    : https://${domain}`,
     rec.registered_at ? `- Domain Registration Date     : ${rec.registered_at}` : null,
-    rec.registrar?.name ? `- Registrar                    : ${rec.registrar.name}` : null,
+    rec.registrar?.name ? `- Registrar                    : ${rec.registrar.name}${rec.registrar.iana_id ? ' (IANA #' + rec.registrar.iana_id + ')' : ''}` : null,
     rec.ns_provider?.nameservers?.length ? `- Nameservers                  : ${rec.ns_provider.nameservers.join(', ')}` : null,
     rec.hosting?.ip ? `- Resolved IP / Hosting        : ${rec.hosting.ip} (${rec.hosting.provider_name || 'Unknown'})` : null,
     '',
-    'Description of Abuse:',
-    `This domain is unauthorized and is actively impersonating "${brandName}" by using our brand name/keywords to deceive users and hijack traffic intended for our legitimate platform (${brandUrl}).`,
+    '=== LEGITIMATE BRAND & OWNERSHIP VERIFICATION ===',
+    `- Official Brand Name          : ${brandName}`,
+    `- Official Website / Domain    : ${brandUrl}`,
+    brandEmail ? `- Official Verification Email  : ${brandEmail}` : null,
+    `- Ownership Proof / Note       : ${proofText}`,
     '',
-    'Action Requested:',
-    'Please investigate and suspend/takedown this domain or disable its DNS/hosting services as soon as possible to protect users from phishing and fraud.',
+    '=== DESCRIPTION OF ABUSE ===',
+    `The reported domain (${domain}) has no affiliation with "${brandName}". It is using our brand name and keywords without authorization to impersonate our official site (${brandUrl}), deceive users, and hijack search traffic intended for our legitimate platform.`,
+    '',
+    '=== ACTION REQUESTED ===',
+    'Please investigate and suspend/takedown this domain or disable its DNS/hosting services promptly to protect users from phishing and fraud. Please reply if you require DNS TXT verification or additional evidence of brand ownership.',
     '',
     'Thank you for your prompt assistance.',
     `Brand Protection Team — ${brandName}`,
+    brandEmail ? brandEmail : brandUrl,
   ].filter(v => v !== null);
 
   if (bodyEl) bodyEl.value = lines.join('\n');
