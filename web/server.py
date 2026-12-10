@@ -83,6 +83,7 @@ from src.security.redirect_checker import trace_redirect, bulk_redirect_checker
 from src.portfolio import db as portfolio_db
 from src.portfolio.sync_service import sync_service
 from src.portfolio.excel_importer import import_excel_or_csv_file
+from src.abuse import abuse_radar_supervisor, BROWSER_REPORT_LINKS
 
 # Background tasks registry
 TASKS: Dict[str, Dict[str, Any]] = {}
@@ -929,6 +930,53 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/csv; charset=utf-8")
             self.send_header("Content-Disposition", 'attachment; filename="redirect_check_results.csv"')
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        # ABUSE RADAR GET ROUTES
+        elif path == "/api/abuse/status":
+            st_data = abuse_radar_supervisor.get_status()
+            st_data["browser_links"] = BROWSER_REPORT_LINKS
+            self._send_json(200, st_data)
+
+        elif path == "/api/abuse/export":
+            import io, csv
+            st_data = abuse_radar_supervisor.get_status()
+            results = st_data.get("results", [])
+            output = io.StringIO()
+            writer = csv.writer(output)
+            writer.writerow([
+                "Domain", "Tanggal Daftar", "Registrar", "IANA ID", "Email Abuse Registrar", "Form Abuse Registrar",
+                "Penyedia NS", "Nameservers", "Email Abuse NS", "Form Abuse NS",
+                "Hosting / Server", "IP", "Negara", "Cloudflare Proxy", "Email Abuse Hosting", "Form Abuse Hosting",
+            ])
+            for r in results:
+                reg = r.get("registrar") or {}
+                nsp = r.get("ns_provider") or {}
+                hst = r.get("hosting") or {}
+                writer.writerow([
+                    _csv_safe(r.get("domain", "")),
+                    _csv_safe(r.get("registered_at", "")),
+                    _csv_safe(reg.get("name", "")),
+                    _csv_safe(reg.get("iana_id", "")),
+                    _csv_safe(reg.get("abuse_email", "")),
+                    _csv_safe(reg.get("form_url", "")),
+                    _csv_safe(nsp.get("name", "")),
+                    _csv_safe("; ".join(nsp.get("nameservers") or [])),
+                    _csv_safe(nsp.get("abuse_email", "")),
+                    _csv_safe(nsp.get("form_url", "")),
+                    _csv_safe(hst.get("provider_name", "")),
+                    _csv_safe(hst.get("ip", "")),
+                    _csv_safe(hst.get("country", "")),
+                    "Ya" if hst.get("is_cloudflare_proxy") else "Tidak",
+                    _csv_safe(hst.get("abuse_email", "")),
+                    _csv_safe(hst.get("form_url", "")),
+                ])
+            payload = ("\ufeff" + output.getvalue()).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="abuse_radar_results.csv"')
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
@@ -2435,6 +2483,31 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
         elif path == "/api/checker/bulk/reset":
             res = bulk_redirect_checker.reset()
+            self._send_json(200, res)
+
+        # ABUSE RADAR POST ROUTES
+        elif path == "/api/abuse/start":
+            items = body.get("domains", [])
+            if not isinstance(items, list) or not items:
+                self._send_error(400, "Daftar domain kosong.")
+                return
+            if len(items) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimal {MAX_BULK_ITEMS} domain per batch.")
+                return
+            threads = _safe_int(body.get("threads", 8), 8, min_val=1, max_val=15)
+            timeout = _safe_float(body.get("timeout", 8.0), 8.0, min_val=3.0, max_val=20.0)
+            res = abuse_radar_supervisor.start(domains=items, num_threads=threads, timeout=timeout)
+            if res.get("success"):
+                self._send_json(200, res)
+            else:
+                self._send_error(400, res.get("error", "Gagal memulai scan Abuse Radar."))
+
+        elif path == "/api/abuse/cancel":
+            abuse_radar_supervisor.stop()
+            self._send_json(200, {"success": True, "cancelled": True})
+
+        elif path == "/api/abuse/reset":
+            res = abuse_radar_supervisor.reset()
             self._send_json(200, res)
 
         # DOMAIN PORTFOLIO POST ROUTES

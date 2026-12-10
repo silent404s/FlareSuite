@@ -354,6 +354,8 @@ function switchTab(tabName) {
   } else if (tabName === 'indexradar') {
     check2CaptchaBalance();
     checkAndResumeIndexRadar();
+  } else if (tabName === 'abuse') {
+    checkAndResumeAbuseRadar();
   } else if (tabName === 'pilot') {
     checkAndResumePilot();
   } else if (tabName === 'settings') {
@@ -374,12 +376,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initPortfolioEventListeners();
   initPilotEventListeners();
   initIndexRadarEventListeners();
+  initAbuseRadarEventListeners();
   initSettingsEventListeners();
 
   // Restore saved active tab after page refresh
   try {
     const savedTab = localStorage.getItem('flaresuite_active_tab');
-    if (savedTab && ['redirect', 'checker', 'portfolio', 'pilot', 'indexradar', 'settings', 'changelog'].includes(savedTab)) {
+    if (savedTab && ['redirect', 'checker', 'portfolio', 'pilot', 'indexradar', 'abuse', 'settings', 'changelog'].includes(savedTab)) {
       switchTab(savedTab);
     }
   } catch (e) {}
@@ -6687,6 +6690,14 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const abuseTplBtn = e.target.closest('.btn-abuse-template');
+  if (abuseTplBtn) {
+    e.preventDefault();
+    const dom = (abuseTplBtn.getAttribute('data-domain') || '').trim();
+    if (dom) openAbuseTemplateModal(dom);
+    return;
+  }
+
   const subBtn = e.target.closest('.btn-action-subdomain');
   if (subBtn) {
     e.preventDefault();
@@ -6724,3 +6735,353 @@ document.addEventListener('click', (e) => {
     setTimeout(() => el.classList.remove('copied'), 900);
   });
 });
+
+// ==========================================
+// ABUSE RADAR (REGISTRAR, NS & HOSTING)
+// ==========================================
+let _abuseResultsCache = [];
+let _abuseActiveFilter = 'all';
+let _abusePollTimer = null;
+
+function _loadAbuseBrandProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('flaresuite_abuse_brand') || '{}');
+    const nameEl = document.getElementById('abuseBrandName');
+    const urlEl = document.getElementById('abuseBrandUrl');
+    const reasonEl = document.getElementById('abuseReasonType');
+    if (nameEl && saved.name) nameEl.value = saved.name;
+    if (urlEl && saved.url) urlEl.value = saved.url;
+    if (reasonEl && saved.reason) reasonEl.value = saved.reason;
+  } catch (e) {}
+}
+
+function _saveAbuseBrandProfile() {
+  try {
+    localStorage.setItem('flaresuite_abuse_brand', JSON.stringify({
+      name: (document.getElementById('abuseBrandName')?.value || '').trim(),
+      url: (document.getElementById('abuseBrandUrl')?.value || '').trim(),
+      reason: document.getElementById('abuseReasonType')?.value || 'phishing',
+    }));
+  } catch (e) {}
+}
+
+function initAbuseRadarEventListeners() {
+  _loadAbuseBrandProfile();
+  ['abuseBrandName', 'abuseBrandUrl', 'abuseReasonType'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', _saveAbuseBrandProfile);
+    document.getElementById(id)?.addEventListener('input', _saveAbuseBrandProfile);
+  });
+
+  document.getElementById('btnAbuseClearInput')?.addEventListener('click', () => {
+    const ta = document.getElementById('abuseDomainsInput');
+    if (ta) ta.value = '';
+  });
+
+  document.getElementById('btnAbuseStart')?.addEventListener('click', startAbuseRadarScan);
+  document.getElementById('btnAbuseCancel')?.addEventListener('click', cancelAbuseRadarScan);
+  document.getElementById('btnAbuseReset')?.addEventListener('click', resetAbuseRadarScan);
+  document.getElementById('btnAbuseExportCsv')?.addEventListener('click', () => {
+    if (_abuseResultsCache.length === 0) {
+      showToast('Belum ada hasil untuk diexport.', 'info');
+      return;
+    }
+    window.location.href = '/api/abuse/export';
+  });
+
+  document.getElementById('btnAbuseCopyEmails')?.addEventListener('click', () => {
+    const emails = new Set();
+    _abuseResultsCache.forEach(r => {
+      if (r.registrar?.abuse_email) emails.add(r.registrar.abuse_email);
+      if (r.ns_provider?.abuse_email) emails.add(r.ns_provider.abuse_email);
+      if (r.hosting?.abuse_email) emails.add(r.hosting.abuse_email);
+    });
+    if (emails.size === 0) {
+      showToast('Belum ada email abuse yang ditemukan.', 'info');
+      return;
+    }
+    copyTextToClipboard(Array.from(emails).join('\n')).then(() => {
+      showToast(`${emails.size} email abuse disalin ke clipboard.`, 'success');
+    });
+  });
+
+  document.getElementById('abuseFilterBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.abuse-filter-btn');
+    if (!btn) return;
+    _abuseActiveFilter = btn.getAttribute('data-filter') || 'all';
+    document.querySelectorAll('.abuse-filter-btn').forEach(b => {
+      const isAct = b.getAttribute('data-filter') === _abuseActiveFilter;
+      b.classList.toggle('btn-primary', isAct);
+      b.classList.toggle('btn-ghost', !isAct);
+    });
+    renderAbuseRadarTable();
+  });
+
+  document.getElementById('abuseSearchInput')?.addEventListener('input', () => {
+    renderAbuseRadarTable();
+  });
+
+  document.getElementById('btnAbuseTplCopySubject')?.addEventListener('click', () => {
+    const val = document.getElementById('abuseTplSubject')?.value || '';
+    if (!val) return;
+    copyTextToClipboard(val).then(() => showToast('Subject laporan disalin.', 'success'));
+  });
+
+  document.getElementById('btnAbuseTplCopyBody')?.addEventListener('click', () => {
+    const val = document.getElementById('abuseTplBody')?.value || '';
+    if (!val) return;
+    copyTextToClipboard(val).then(() => showToast('Isi laporan abuse disalin.', 'success'));
+  });
+}
+
+async function startAbuseRadarScan() {
+  const ta = document.getElementById('abuseDomainsInput');
+  const raw = (ta?.value || '').trim();
+  const domains = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (domains.length === 0) {
+    showToast('Masukkan minimal 1 domain phishing terlebih dahulu.', 'error');
+    return;
+  }
+  _saveAbuseBrandProfile();
+  const threads = parseInt(document.getElementById('abuseThreads')?.value || '8', 10);
+  const timeout = parseFloat(document.getElementById('abuseTimeout')?.value || '8');
+
+  try {
+    const res = await fetch('/api/abuse/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domains, threads, timeout }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal memulai scan abuse.');
+    showToast(`Memindai ${data.total} domain (Registrar, NS & Hosting)...`, 'info');
+    pollAbuseRadarStatus();
+  } catch (err) {
+    showToast(err.message || 'Gagal memulai scan abuse.', 'error');
+  }
+}
+
+async function cancelAbuseRadarScan() {
+  try {
+    await fetch('/api/abuse/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    showToast('Scan Abuse Radar dibatalkan.', 'info');
+    pollAbuseRadarStatus();
+  } catch (e) {}
+}
+
+async function resetAbuseRadarScan() {
+  if (_abusePollTimer) { clearTimeout(_abusePollTimer); _abusePollTimer = null; }
+  try {
+    await fetch('/api/abuse/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  } catch (e) {}
+  _abuseResultsCache = [];
+  updateAbuseRadarUI({ status: 'idle', total: 0, completed: 0, cloudflare_count: 0, with_form_count: 0, with_email_count: 0, direct_hosting_count: 0, results: [] });
+}
+
+async function checkAndResumeAbuseRadar() {
+  await pollAbuseRadarStatus();
+}
+
+async function pollAbuseRadarStatus() {
+  if (_abusePollTimer) { clearTimeout(_abusePollTimer); _abusePollTimer = null; }
+  try {
+    const res = await fetch('/api/abuse/status');
+    if (!res.ok) return;
+    const data = await res.json();
+    _abuseResultsCache = data.results || [];
+    updateAbuseRadarUI(data);
+    if (data.status === 'running') {
+      _abusePollTimer = setTimeout(pollAbuseRadarStatus, 900);
+    }
+  } catch (e) {}
+}
+
+function updateAbuseRadarUI(data) {
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+  setTxt('abuseStatTotal', data.completed || 0);
+  setTxt('abuseStatCloudflare', data.cloudflare_count || 0);
+  setTxt('abuseStatForms', data.with_form_count || 0);
+  setTxt('abuseStatDirectHosting', data.direct_hosting_count || 0);
+
+  const btnStart = document.getElementById('btnAbuseStart');
+  const btnCancel = document.getElementById('btnAbuseCancel');
+  const pill = document.getElementById('abuseLiveStatusPill');
+  const progWrap = document.getElementById('abuseProgressWrap');
+  const progBar = document.getElementById('abuseProgressBar');
+  const progCnt = document.getElementById('abuseProgressCount');
+  const progLbl = document.getElementById('abuseProgressLabel');
+
+  const isRunning = data.status === 'running';
+  if (btnStart) btnStart.disabled = isRunning;
+  if (btnCancel) btnCancel.disabled = !isRunning;
+
+  if (pill) {
+    if (isRunning) {
+      pill.className = 'badge badge-warning';
+      pill.textContent = `Memindai (${data.completed}/${data.total})...`;
+    } else if (data.status === 'completed') {
+      pill.className = 'badge badge-success';
+      pill.textContent = `Selesai (${data.completed})`;
+    } else if (data.status === 'cancelled') {
+      pill.className = 'badge badge-danger';
+      pill.textContent = 'Dibatalkan';
+    } else {
+      pill.className = 'badge badge-neutral';
+      pill.textContent = 'Siap';
+    }
+  }
+
+  if (progWrap) {
+    if (data.total > 0) {
+      progWrap.style.display = 'block';
+      const pct = Math.min(100, Math.round(((data.completed || 0) / data.total) * 100));
+      if (progBar) progBar.style.width = `${pct}%`;
+      if (progCnt) progCnt.textContent = `${data.completed || 0} / ${data.total} (${pct}%)`;
+      if (progLbl) progLbl.textContent = isRunning ? 'Memindai RDAP Registrar, NS Provider & IP Hosting...' : (data.status === 'completed' ? 'Scan selesai.' : 'Scan dihentikan.');
+    } else {
+      progWrap.style.display = 'none';
+    }
+  }
+
+  renderAbuseRadarTable();
+}
+
+function renderAbuseRadarTable() {
+  const tbody = document.getElementById('abuseResultsTableBody');
+  if (!tbody) return;
+  const q = (document.getElementById('abuseSearchInput')?.value || '').trim().toLowerCase();
+
+  const filtered = _abuseResultsCache.filter(r => {
+    if (_abuseActiveFilter === 'cloudflare' && !r.uses_cloudflare) return false;
+    if (_abuseActiveFilter === 'form' && !r.has_any_form) return false;
+    if (_abuseActiveFilter === 'direct' && (!r.hosting?.ip || r.hosting?.is_cloudflare_proxy)) return false;
+    if (q) {
+      const hay = [
+        r.domain,
+        r.registrar?.name, r.registrar?.abuse_email,
+        r.ns_provider?.name, ...(r.ns_provider?.nameservers || []),
+        r.hosting?.provider_name, r.hosting?.ip, r.hosting?.abuse_email
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">${_abuseResultsCache.length === 0 ? 'Belum ada data hasil scan.' : 'Tidak ada hasil yang cocok dengan filter.'}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((r, idx) => {
+    const reg = r.registrar || {};
+    const nsp = r.ns_provider || {};
+    const hst = r.hosting || {};
+
+    const regForm = reg.form_url ? `<a href="${safeHref(reg.form_url)}" target="_blank" rel="noopener noreferrer" class="abuse-link-pill">Form Abuse</a>` : '';
+    const regEmail = reg.abuse_email ? `<span class="abuse-email-chip domain-copyable" data-copy-domain="${escapeHtml(reg.abuse_email)}" title="Klik copy email">${escapeHtml(reg.abuse_email)}</span>` : '';
+    const regIana = reg.iana_id ? ` <span class="abuse-meta-sub">IANA #${escapeHtml(reg.iana_id)}</span>` : '';
+
+    const nsForm = nsp.form_url ? `<a href="${safeHref(nsp.form_url)}" target="_blank" rel="noopener noreferrer" class="abuse-link-pill ${nsp.is_cloudflare ? 'cf-pill' : ''}">${nsp.is_cloudflare ? 'Form Cloudflare' : 'Form NS'}</a>` : '';
+    const nsEmail = nsp.abuse_email ? `<span class="abuse-email-chip domain-copyable" data-copy-domain="${escapeHtml(nsp.abuse_email)}" title="Klik copy email">${escapeHtml(nsp.abuse_email)}</span>` : '';
+    const nsFirst = (nsp.nameservers && nsp.nameservers.length) ? `<div class="abuse-meta-sub" title="${escapeHtml(nsp.nameservers.join(', '))}">${escapeHtml(nsp.nameservers[0])}</div>` : '';
+
+    const hstForm = hst.form_url ? `<a href="${safeHref(hst.form_url)}" target="_blank" rel="noopener noreferrer" class="abuse-link-pill ${hst.is_cloudflare_proxy ? 'cf-pill' : ''}">${hst.is_cloudflare_proxy ? 'Form Cloudflare' : 'Form Hosting'}</a>` : '';
+    const hstEmail = hst.abuse_email ? `<span class="abuse-email-chip domain-copyable" data-copy-domain="${escapeHtml(hst.abuse_email)}" title="Klik copy email">${escapeHtml(hst.abuse_email)}</span>` : '';
+    const hstIp = hst.ip ? `<span class="abuse-meta-sub domain-copyable" data-copy-domain="${escapeHtml(hst.ip)}" title="Klik copy IP">${escapeHtml(hst.ip)}${hst.country ? ' (' + escapeHtml(hst.country) + ')' : ''}</span>` : '<span class="abuse-meta-sub">Tidak ada A Record</span>';
+
+    const regDate = r.registered_at ? `<div class="abuse-meta-sub">Daftar: ${escapeHtml(r.registered_at)}</div>` : '';
+
+    return `
+      <tr>
+        <td style="text-align: center; color: var(--text-muted); font-size: 12px;">${idx + 1}</td>
+        <td>
+          <div class="abuse-cell-stack" style="min-width: 140px;">
+            <span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(r.domain)}" title="Klik untuk copy ${escapeHtml(r.domain)}">${escapeHtml(r.domain)}</span>
+            ${regDate}
+          </div>
+        </td>
+        <td>
+          <div class="abuse-cell-stack">
+            <div class="abuse-provider-title">${escapeHtml(reg.name || 'Tidak Diketahui')}${regIana}</div>
+            <div class="abuse-actions-row">${regForm}${regEmail || (!regForm ? '<span class="abuse-meta-sub">-</span>' : '')}</div>
+          </div>
+        </td>
+        <td>
+          <div class="abuse-cell-stack">
+            <div class="abuse-provider-title">${escapeHtml(nsp.name || 'Tidak Diketahui')}</div>
+            ${nsFirst}
+            <div class="abuse-actions-row">${nsForm}${nsEmail}</div>
+          </div>
+        </td>
+        <td>
+          <div class="abuse-cell-stack">
+            <div class="abuse-provider-title">${escapeHtml(hst.provider_name || 'Tidak Diketahui')}</div>
+            <div>${hstIp}</div>
+            <div class="abuse-actions-row">${hstForm}${hstEmail}</div>
+          </div>
+        </td>
+        <td style="text-align: right;">
+          <button type="button" class="btn btn-sm btn-ghost btn-abuse-template" data-domain="${escapeHtml(r.domain)}" title="Buat teks laporan abuse siap kirim">Template</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function openAbuseTemplateModal(domain) {
+  const rec = _abuseResultsCache.find(r => r.domain === domain);
+  if (!rec) return;
+  const brandName = (document.getElementById('abuseBrandName')?.value || '').trim() || '[NAMA BRAND ANDA]';
+  const brandUrl = (document.getElementById('abuseBrandUrl')?.value || '').trim() || 'https://[domain-asli-anda.com]';
+  const reasonKey = document.getElementById('abuseReasonType')?.value || 'phishing';
+
+  const reasonLabelMap = {
+    phishing: 'Phishing & Brand Impersonation',
+    trademark: 'Trademark Infringement & Keyword Hijacking',
+    scam: 'Fraudulent Clone / Malicious Impersonation',
+  };
+  const reasonLabel = reasonLabelMap[reasonKey] || 'Phishing & Brand Impersonation';
+
+  const titleEl = document.getElementById('abuseTplModalTitle');
+  const linksEl = document.getElementById('abuseTplQuickLinks');
+  const subjEl = document.getElementById('abuseTplSubject');
+  const bodyEl = document.getElementById('abuseTplBody');
+
+  if (titleEl) titleEl.textContent = `Template Laporan Abuse — ${domain}`;
+  if (subjEl) subjEl.value = `URGENT Abuse Report: ${reasonLabel} targeting ${brandName} (${domain})`;
+
+  const lines = [
+    'Dear Trust & Safety / Abuse Team,',
+    '',
+    `We are reporting the following malicious domain for ${reasonLabel} targeting our official brand "${brandName}":`,
+    '',
+    `- Infringing / Phishing Domain : https://${domain}`,
+    `- Official Brand Name          : ${brandName}`,
+    `- Official Website             : ${brandUrl}`,
+    rec.registered_at ? `- Domain Registration Date     : ${rec.registered_at}` : null,
+    rec.registrar?.name ? `- Registrar                    : ${rec.registrar.name}` : null,
+    rec.ns_provider?.nameservers?.length ? `- Nameservers                  : ${rec.ns_provider.nameservers.join(', ')}` : null,
+    rec.hosting?.ip ? `- Resolved IP / Hosting        : ${rec.hosting.ip} (${rec.hosting.provider_name || 'Unknown'})` : null,
+    '',
+    'Description of Abuse:',
+    `This domain is unauthorized and is actively impersonating "${brandName}" by using our brand name/keywords to deceive users and hijack traffic intended for our legitimate platform (${brandUrl}).`,
+    '',
+    'Action Requested:',
+    'Please investigate and suspend/takedown this domain or disable its DNS/hosting services as soon as possible to protect users from phishing and fraud.',
+    '',
+    'Thank you for your prompt assistance.',
+    `Brand Protection Team — ${brandName}`,
+  ].filter(v => v !== null);
+
+  if (bodyEl) bodyEl.value = lines.join('\n');
+
+  if (linksEl) {
+    const btns = [];
+    if (rec.registrar?.form_url) btns.push(`<a href="${safeHref(rec.registrar.form_url)}" target="_blank" rel="noopener noreferrer" class="abuse-link-pill">Buka Form Registrar (${escapeHtml(rec.registrar.name)})</a>`);
+    if (rec.ns_provider?.form_url) btns.push(`<a href="${safeHref(rec.ns_provider.form_url)}" target="_blank" rel="noopener noreferrer" class="abuse-link-pill ${rec.ns_provider.is_cloudflare ? 'cf-pill' : ''}">Buka Form NS (${escapeHtml(rec.ns_provider.name)})</a>`);
+    if (rec.hosting?.form_url && rec.hosting.form_url !== rec.ns_provider?.form_url) btns.push(`<a href="${safeHref(rec.hosting.form_url)}" target="_blank" rel="noopener noreferrer" class="abuse-link-pill ${rec.hosting.is_cloudflare_proxy ? 'cf-pill' : ''}">Buka Form Hosting (${escapeHtml(rec.hosting.provider_name)})</a>`);
+    btns.push(`<a href="https://safebrowsing.google.com/safebrowsing/report_phish/" target="_blank" rel="noopener noreferrer" class="abuse-link-pill">Google Safe Browsing</a>`);
+    linksEl.innerHTML = btns.join('');
+  }
+
+  openModal('modalAbuseTemplate');
+}

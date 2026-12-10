@@ -79,6 +79,14 @@
           </svg>
           <span>Domain Radar</span>
         </button>
+        <button class="tab-btn" data-tab="abuse">
+          <svg class="svg-icon" viewBox="0 0 24 24">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M12 8v4" />
+            <path d="M12 16h.01" />
+          </svg>
+          <span>Abuse Radar</span>
+        </button>
         <button class="tab-btn" data-tab="settings">
           <svg class="svg-icon" viewBox="0 0 24 24">
             <path
@@ -1204,6 +1212,152 @@
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB: ABUSE RADAR (REGISTRAR, NS & HOSTING) -->
+    <!-- ========================================== -->
+    <section class="tab-panel" id="panel-abuse">
+      <div class="stats-grid" style="margin-bottom: 18px;">
+        <div class="stat-card">
+          <div class="stat-label">Total Domain Diperiksa</div>
+          <div class="stat-value" id="abuseStatTotal">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Menggunakan Cloudflare</div>
+          <div class="stat-value" id="abuseStatCloudflare" style="color: #fb923c;">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Punya Link Form Abuse</div>
+          <div class="stat-value" id="abuseStatForms" style="color: #34d399;">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Direct Hosting (Non-CF)</div>
+          <div class="stat-value" id="abuseStatDirectHosting" style="color: #60a5fa;">0</div>
+        </div>
+      </div>
+
+      <div class="pilot-workspace-grid">
+        <!-- LEFT PANEL: INPUT & BRAND PROFILE -->
+        <div class="card" style="display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 14px; font-weight: 600; color: #fff;">Daftar Domain Phishing</span>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnAbuseClearInput">Bersihkan</button>
+          </div>
+          <textarea class="form-textarea" id="abuseDomainsInput" rows="8"
+            placeholder="Tempel domain phishing (1 per baris):&#10;brand-palsu1.com&#10;login.brand-palsu2.net&#10;https://brand-tiruan.org/promo"></textarea>
+
+          <div style="border-top: 1px solid var(--border-subtle); padding-top: 12px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="font-size: 12px; font-weight: 600; color: #e5e7eb;">Profil Brand Anda (Untuk Template Laporan)</div>
+            <div>
+              <label class="form-label" style="font-size: 11px;">Nama Brand Asli</label>
+              <input type="text" class="form-input" id="abuseBrandName" placeholder="Contoh: NamaBrandAnda">
+            </div>
+            <div>
+              <label class="form-label" style="font-size: 11px;">Domain / URL Resmi Brand</label>
+              <input type="text" class="form-input" id="abuseBrandUrl" placeholder="https://brand-asli.com">
+            </div>
+            <div>
+              <label class="form-label" style="font-size: 11px;">Jenis Pelanggaran</label>
+              <select class="form-select" id="abuseReasonType">
+                <option value="phishing">Phishing &amp; Brand Impersonation</option>
+                <option value="trademark">Trademark / Keyword Hijacking</option>
+                <option value="scam">Fraud / Malicious Clone Site</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div>
+              <label class="form-label" style="font-size: 11px;">Kecepatan (Threads)</label>
+              <select class="form-select" id="abuseThreads">
+                <option value="5">5 Workers</option>
+                <option value="8" selected>8 Workers (Cepat)</option>
+                <option value="12">12 Workers</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" style="font-size: 11px;">Timeout (Detik)</label>
+              <select class="form-select" id="abuseTimeout">
+                <option value="6">6 Detik</option>
+                <option value="8" selected>8 Detik (Optimal)</option>
+                <option value="12">12 Detik</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-primary" id="btnAbuseStart" style="flex: 1;">Mulai Scan Abuse</button>
+            <button type="button" class="btn btn-danger" id="btnAbuseCancel" disabled>Batalkan</button>
+            <button type="button" class="btn btn-ghost" id="btnAbuseReset" title="Reset hasil">Reset</button>
+          </div>
+
+          <div style="border-top: 1px solid var(--border-subtle); padding-top: 12px;">
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">Lapor Blokir Browser Global:</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+              <a href="https://safebrowsing.google.com/safebrowsing/report_phish/" target="_blank" rel="noopener noreferrer" class="abuse-link-pill">Google Safe Browsing</a>
+              <a href="https://www.microsoft.com/en-us/wdsi/support/report-unsafe-site-guest" target="_blank" rel="noopener noreferrer" class="abuse-link-pill">Microsoft SmartScreen</a>
+              <a href="https://report.netcraft.com/report" target="_blank" rel="noopener noreferrer" class="abuse-link-pill">Netcraft</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL: RESULTS TABLE -->
+        <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 15px; font-weight: 600; color: #fff;">Hasil Identifikasi Registrar, NS &amp; Hosting</span>
+              <span class="badge badge-neutral" id="abuseLiveStatusPill">Siap</span>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm btn-ghost" id="btnAbuseCopyEmails">Copy Semua Email</button>
+              <button type="button" class="btn btn-sm" id="btnAbuseExportCsv">Export CSV</button>
+            </div>
+          </div>
+
+          <div id="abuseProgressWrap" style="display: none;">
+            <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px;">
+              <span id="abuseProgressLabel">Memindai Registrar, NS &amp; Hosting...</span>
+              <span id="abuseProgressCount" style="font-family: var(--font-mono);">0 / 0</span>
+            </div>
+            <div style="height: 5px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
+              <div id="abuseProgressBar" style="height: 100%; width: 0%; background: var(--accent); transition: width 0.2s;"></div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;" id="abuseFilterBar">
+              <button type="button" class="btn btn-sm btn-primary abuse-filter-btn" data-filter="all">Semua</button>
+              <button type="button" class="btn btn-sm btn-ghost abuse-filter-btn" data-filter="cloudflare">Pakai Cloudflare</button>
+              <button type="button" class="btn btn-sm btn-ghost abuse-filter-btn" data-filter="form">Ada Form Abuse</button>
+              <button type="button" class="btn btn-sm btn-ghost abuse-filter-btn" data-filter="direct">Direct Hosting</button>
+            </div>
+            <input type="text" class="form-input" id="abuseSearchInput" placeholder="Filter domain / registrar / NS / hosting..." style="max-width: 260px; height: 32px; font-size: 12px;">
+          </div>
+
+          <div class="table-container" style="flex: 1; max-height: calc(100vh - 340px); min-height: 430px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 38px; text-align: center;">No</th>
+                  <th>Domain Phishing</th>
+                  <th>Registrar (Abuse)</th>
+                  <th>Penyedia NS (Abuse)</th>
+                  <th>Hosting / Server (Abuse)</th>
+                  <th style="text-align: right; width: 92px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="abuseResultsTableBody">
+                <tr>
+                  <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 44px;">
+                    Tempel daftar domain phishing di panel kiri lalu klik <strong>Mulai Scan Abuse</strong> untuk mendeteksi Registrar, Penyedia NS, dan Hosting beserta kontak abusenya.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -2461,6 +2615,32 @@
         <button type="button" class="btn btn-ghost" id="btnForceUpdateLater" style="display: none;">Nanti Saja (Ingatkan
           2 Jam Lagi)</button>
         <button type="button" class="btn btn-primary" id="btnForceUpdateNow">Update Sekarang &amp; Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ABUSE REPORT TEMPLATE GENERATOR -->
+  <div class="modal-overlay" id="modalAbuseTemplate">
+    <div class="modal" style="max-width: 680px;">
+      <div class="modal-header">
+        <div class="modal-title" id="abuseTplModalTitle">Template Laporan Abuse</div>
+        <button type="button" class="modal-close" data-close-modal="modalAbuseTemplate">&times;</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+        <div id="abuseTplQuickLinks" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
+        <div>
+          <label class="form-label" style="font-size: 12px;">Subject Email / Judul Laporan</label>
+          <input type="text" class="form-input" id="abuseTplSubject" readonly>
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 12px;">Isi Laporan Siap Kirim (Bisa Diedit Sebelum Copy)</label>
+          <textarea class="form-textarea" id="abuseTplBody" rows="11" style="font-family: var(--font-mono); font-size: 12px; line-height: 1.5;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-ghost" data-close-modal="modalAbuseTemplate">Tutup</button>
+        <button type="button" class="btn btn-ghost" id="btnAbuseTplCopySubject">Copy Subject</button>
+        <button type="button" class="btn btn-primary" id="btnAbuseTplCopyBody">Copy Isi Laporan</button>
       </div>
     </div>
   </div>
