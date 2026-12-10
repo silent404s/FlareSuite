@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=abuse2">
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%238b0000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z%22/></svg>">
 </head>
@@ -1247,22 +1247,22 @@
             <span style="font-size: 14px; font-weight: 600; color: #fff;">Daftar Domain Phishing</span>
             <button type="button" class="btn btn-sm btn-ghost" id="btnAbuseClearInput">Bersihkan</button>
           </div>
-          <textarea class="form-textarea" id="abuseDomainsInput" rows="8"
+          <textarea class="textarea" id="abuseDomainsInput" rows="7"
             placeholder="Tempel domain phishing (1 per baris):&#10;brand-palsu1.com&#10;login.brand-palsu2.net&#10;https://brand-tiruan.org/promo"></textarea>
 
           <div style="border-top: 1px solid var(--border-subtle); padding-top: 12px; display: flex; flex-direction: column; gap: 10px;">
             <div style="font-size: 12px; font-weight: 600; color: #e5e7eb;">Profil Brand Anda (Untuk Template Laporan)</div>
             <div>
               <label class="form-label" style="font-size: 11px;">Nama Brand Asli</label>
-              <input type="text" class="form-input" id="abuseBrandName" placeholder="Contoh: NamaBrandAnda">
+              <input type="text" class="input" id="abuseBrandName" placeholder="Contoh: NamaBrandAnda">
             </div>
             <div>
               <label class="form-label" style="font-size: 11px;">Domain / URL Resmi Brand</label>
-              <input type="text" class="form-input" id="abuseBrandUrl" placeholder="https://brand-asli.com">
+              <input type="text" class="input" id="abuseBrandUrl" placeholder="https://brand-asli.com">
             </div>
             <div>
               <label class="form-label" style="font-size: 11px;">Jenis Pelanggaran</label>
-              <select class="form-select" id="abuseReasonType">
+              <select class="select" id="abuseReasonType">
                 <option value="phishing">Phishing &amp; Brand Impersonation</option>
                 <option value="trademark">Trademark / Keyword Hijacking</option>
                 <option value="scam">Fraud / Malicious Clone Site</option>
@@ -1273,7 +1273,7 @@
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
             <div>
               <label class="form-label" style="font-size: 11px;">Kecepatan (Threads)</label>
-              <select class="form-select" id="abuseThreads">
+              <select class="select" id="abuseThreads">
                 <option value="5">5 Workers</option>
                 <option value="8" selected>8 Workers (Cepat)</option>
                 <option value="12">12 Workers</option>
@@ -1281,7 +1281,7 @@
             </div>
             <div>
               <label class="form-label" style="font-size: 11px;">Timeout (Detik)</label>
-              <select class="form-select" id="abuseTimeout">
+              <select class="select" id="abuseTimeout">
                 <option value="6">6 Detik</option>
                 <option value="8" selected>8 Detik (Optimal)</option>
                 <option value="12">12 Detik</option>
@@ -1335,7 +1335,7 @@
               <button type="button" class="btn btn-sm btn-ghost abuse-filter-btn" data-filter="form">Ada Form Abuse</button>
               <button type="button" class="btn btn-sm btn-ghost abuse-filter-btn" data-filter="direct">Direct Hosting</button>
             </div>
-            <input type="text" class="form-input" id="abuseSearchInput" placeholder="Filter domain / registrar / NS / hosting..." style="max-width: 260px; height: 32px; font-size: 12px;">
+            <input type="text" class="input" id="abuseSearchInput" placeholder="Filter domain / registrar / NS / hosting..." style="max-width: 260px; height: 32px; font-size: 12px;">
           </div>
 
           <div class="table-container" style="flex: 1; max-height: calc(100vh - 340px); min-height: 430px;">
@@ -2630,11 +2630,11 @@
         <div id="abuseTplQuickLinks" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
         <div>
           <label class="form-label" style="font-size: 12px;">Subject Email / Judul Laporan</label>
-          <input type="text" class="form-input" id="abuseTplSubject" readonly>
+          <input type="text" class="input" id="abuseTplSubject" readonly>
         </div>
         <div>
           <label class="form-label" style="font-size: 12px;">Isi Laporan Siap Kirim (Bisa Diedit Sebelum Copy)</label>
-          <textarea class="form-textarea" id="abuseTplBody" rows="11" style="font-family: var(--font-mono); font-size: 12px; line-height: 1.5;"></textarea>
+          <textarea class="textarea" id="abuseTplBody" rows="11" style="font-family: var(--font-mono); font-size: 12px; line-height: 1.5;"></textarea>
         </div>
       </div>
       <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
@@ -2648,7 +2648,7 @@
   <!-- UNIVERSAL TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="js/main.js"></script>
+  <script src="js/main.js?v=abuse2"></script>
 </body>
 
 </html>

@@ -1021,41 +1021,44 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 3px 9px;
   font-size: 11px;
   font-weight: 500;
-  border-radius: 4px;
+  white-space: nowrap;
+  border-radius: 5px;
   text-decoration: none;
   background: rgba(220, 38, 38, 0.14);
   color: #fca5a5;
-  border: 1px solid rgba(220, 38, 38, 0.35);
+  border: 1px solid rgba(220, 38, 38, 0.38);
   transition: background 0.15s, color 0.15s;
 }
 .abuse-link-pill:hover {
-  background: rgba(220, 38, 38, 0.28);
+  background: rgba(220, 38, 38, 0.3);
   color: #fff;
 }
 .abuse-link-pill.cf-pill {
   background: rgba(249, 115, 22, 0.16);
   color: #fdba74;
-  border-color: rgba(249, 115, 22, 0.4);
+  border-color: rgba(249, 115, 22, 0.42);
 }
 .abuse-link-pill.cf-pill:hover {
-  background: rgba(249, 115, 22, 0.3);
+  background: rgba(249, 115, 22, 0.32);
   color: #fff;
 }
 .abuse-email-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
+  padding: 3px 8px;
   font-size: 11px;
   font-family: var(--font-mono);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
   color: #cbd5e1;
   border: 1px solid var(--border-subtle);
   cursor: pointer;
+  transition: background 0.15s, color 0.15s;
 }
 .abuse-email-chip:hover {
   background: rgba(255, 255, 255, 0.12);
