@@ -135,12 +135,12 @@ body {
 .header-inner {
   max-width: 1560px;
   margin: 0 auto;
-  padding: 0 24px;
-  height: 56px;
+  padding: 0 18px;
+  min-height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 14px;
 }
 
 .brand-section {
@@ -187,21 +187,28 @@ body {
 .nav-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 56px;
-  flex: 1;
+  gap: 2px;
+  height: 54px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: transparent;
   padding: 0;
   border: none;
+}
+.nav-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 56px;
-  padding: 0 14px;
-  font-size: 13px;
+  gap: 6px;
+  height: 54px;
+  padding: 0 10px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--text-secondary);
   background: transparent;
@@ -211,6 +218,7 @@ body {
   cursor: pointer;
   transition: color 0.14s ease, border-color 0.14s ease;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tab-btn:hover {
@@ -239,12 +247,65 @@ body {
   gap: 7px;
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: 11.5px;
   font-family: var(--font-mono);
   color: var(--text-secondary);
+  max-width: 205px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile-pill #activeProfileLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* RESPONSIVE HEADER: 2-ROW CLEAN NAV BAR ON MEDIUM / TABLET / MOBILE */
+@media (max-width: 1220px) {
+  .header-inner {
+    flex-wrap: wrap;
+    padding: 8px 16px 0;
+    gap: 8px 12px;
+  }
+  .brand-section {
+    order: 1;
+  }
+  .header-actions {
+    order: 2;
+    margin-left: auto;
+  }
+  .nav-tabs {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    height: 44px;
+    border-top: 1px solid var(--border-subtle);
+    gap: 4px;
+  }
+  .tab-btn {
+    height: 44px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-inner {
+    padding: 8px 12px 0;
+  }
+  .profile-pill {
+    max-width: 145px;
+    font-size: 11px;
+    padding: 0 8px;
+  }
+  .tab-btn {
+    padding: 0 9px;
+    font-size: 12px;
+  }
 }
 
 /* STATUS DOTS & TEXT */
