@@ -2,6 +2,7 @@
 
 import re
 import time
+import ipaddress
 import threading
 import logging
 from datetime import datetime
@@ -28,6 +29,26 @@ _MULTI_PART_TLDS = frozenset({
     "com.hk", "com.vn", "co.th", "com.ph",
 })
 _EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
+
+# Official Cloudflare IPv4 Anycast ranges (https://www.cloudflare.com/ips-v4) — 0ms offline detection
+_CLOUDFLARE_IPV4_NETS = tuple(
+    ipaddress.ip_network(cidr) for cidr in (
+        "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",
+        "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+        "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+        "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+    )
+)
+
+
+def _is_cloudflare_ip(ip_str: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip_str)
+        if addr.version == 4:
+            return any(addr in net for net in _CLOUDFLARE_IPV4_NETS)
+    except ValueError:
+        pass
+    return False
 
 # In-memory cache for IP RDAP lookups (prevents redundant RIR queries when many phishing domains share 1 server)
 _IP_RDAP_CACHE: Dict[str, Dict[str, Any]] = {}
@@ -195,6 +216,20 @@ def _lookup_ip_rdap(client: httpx.Client, ip: str) -> Dict[str, Any]:
     }
     if not ip or not is_safe_public_ip(ip):
         return empty
+
+    if _is_cloudflare_ip(ip):
+        return {
+            "ip": ip,
+            "provider_name": "Cloudflare (Proxy / CDN)",
+            "org_name": "Cloudflare, Inc.",
+            "netname": "CLOUDFLARENET",
+            "country": "US",
+            "cidr": "",
+            "abuse_email": "abuse@cloudflare.com",
+            "form_url": "https://abuse.cloudflare.com/phishing",
+            "channel": "form",
+            "is_cloudflare": True,
+        }
 
     with _IP_RDAP_LOCK:
         cached = _IP_RDAP_CACHE.get(ip)
