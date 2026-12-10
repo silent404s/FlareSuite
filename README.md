@@ -4,7 +4,7 @@
 > Menggabungkan **FlareRedirect**, **FlarePilot**, dan **IndexRadar** ke dalam satu dashboard browser berkecepatan tinggi, aman, dan mudah digunakan.
 
 [![Platform](https://img.shields.io/badge/Platform-Localhost%20Web-blue.svg)](#)
-[![Version](https://img.shields.io/badge/Version-v2.1.2%20Web-orange.svg)](#)
+[![Version](https://img.shields.io/badge/Version-v2.2.7%20Web-orange.svg)](#)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.14-green.svg)](#)
 [![Browser](https://img.shields.io/badge/Browser-Chrome%20%7C%20Edge%20%7C%20Firefox-success.svg)](#)
 
@@ -29,7 +29,7 @@ Tidak perlu menginstall aplikasi GUI (.exe desktop) di PC Anda. Sistem berjalan 
 ## ✨ 5 Modul Utama Terpadu
 
 ### 1. ⚡ FlareRedirect (301 Permanent Redirects Cloudflare)
-* **Bulk & Single Redirect:** Pasang pengalihan 301 ke puluhan atau ratusan domain Cloudflare secara instan (dukungan *Preserve Path*, Apex, dan Subdomain).
+* **Bulk & Single Redirect:** Pasang pengalihan 301 statis ke puluhan atau ratusan domain Cloudflare secara instan (dukungan *All Incoming Requests*, Apex, dan Subdomain).
 * **Direct Live Checker (Bebas Error 403):** Pengujian status pengalihan langsung ke respons HTTP internet (200 OK, 301, 302), mendeteksi apakah pengalihan normal (1x) atau memiliki rantai redirect berganda (**>1x multiple redirects**).
 * **Pencarian 0ms:** Filter dan cari nama domain via memori browser tanpa jeda loading.
 
@@ -86,7 +86,7 @@ FlareSuite/
 ├── requirements.txt           # Pustaka Python runtime
 ├── run.bat                    # Skrip 1-klik runner utama
 ├── start_web.bat              # Skrip shortcut runner
-├── version.json               # Versi sistem & changelog (v2.1.2)
+├── version.json               # Versi sistem & changelog (v2.2.7)
 ├── data/
 │   ├── domains_cache.json     # Cache domain Cloudflare lokal (private)
 │   ├── portfolio.db           # Database SQLite Domain Portfolio (private)

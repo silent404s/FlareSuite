@@ -94,10 +94,14 @@ def _is_safe_target_url(url: str) -> Tuple[bool, Optional[str]]:
         pass
     try:
         infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-        for info in infos:
-            ip_str = info[4][0]
-            if not is_safe_public_ip(ip_str):
-                return False, f"Domain '{host}' mengarah ke IP privat/lokal ({ip_str}) yang diblokir."
+        unsafe_ips = [info[4][0] for info in infos if not is_safe_public_ip(info[4][0])]
+        if unsafe_ips:
+            # Indonesian ISP Nawala poisons AAAA records of blocked public domains to '::1' or '127.0.0.1'.
+            # Cross-check with DoH: only allow if authoritative public DNS resolves to a real safe public IP.
+            doh_ip = doh_lookup(host)
+            if doh_ip and is_safe_public_ip(doh_ip):
+                return True, None
+            return False, f"Domain '{host}' mengarah ke IP privat/lokal ({unsafe_ips[0]}) yang diblokir."
     except Exception:
         # DNS resolution failure will be handled by HTTP client or DoH fallback
         pass
@@ -159,19 +163,36 @@ def _http_get_with_doh_fallback(client: httpx.Client, target_url: str, headers: 
         path_q += "?" + parsed.query
 
     last_exc: Optional[Exception] = None
+    first_resp: Optional[httpx.Response] = None
+
+    # If local ISP DNS is poisoned to a private/loopback IP (e.g. Nawala AAAA -> ::1),
+    # skip local socket completely and connect directly to the verified public DoH IP.
+    local_dns_poisoned = False
     try:
-        resp = client.get(target_url, follow_redirects=False)
-        # Detect Indonesian ISP / Nawala fake 200 or redirect blockpage
-        loc_lower = (resp.headers.get("location") or "").lower()
-        if any(kw in loc_lower for kw in ("internetpositif", "trustpositif", "uzone.id", "blokir.telkom", "mercusuar")):
-            raise ConnectionError("ISP Nawala redirect detected")
-        if resp.status_code == 200:
-            snippet = (resp.text[:2048] or "").lower()
-            if any(kw in snippet for kw in ("internet-positif", "trustpositif", "uzone.id", "blokir.telkom", "mercusuar")):
-                raise ConnectionError("ISP Nawala blockpage detected")
-        return resp
-    except Exception as exc:
-        last_exc = exc
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        if any(not is_safe_public_ip(info[4][0]) for info in infos):
+            local_dns_poisoned = True
+    except Exception:
+        pass
+
+    if not local_dns_poisoned:
+        try:
+            resp = client.get(target_url, follow_redirects=False)
+            first_resp = resp
+            # Detect Indonesian ISP / Nawala fake 200, redirect blockpage, or 403/451/503 ISP block server
+            loc_lower = (resp.headers.get("location") or "").lower()
+            if any(kw in loc_lower for kw in ("internetpositif", "trustpositif", "uzone.id", "blokir.telkom", "mercusuar", "lamanlabuh", "nawala")):
+                raise ConnectionError("ISP Nawala redirect detected")
+            if resp.status_code == 200:
+                snippet = (resp.text[:2048] or "").lower()
+                if any(kw in snippet for kw in ("internet-positif", "trustpositif", "uzone.id", "blokir.telkom", "mercusuar", "lamanlabuh", "internet sehat")):
+                    raise ConnectionError("ISP Nawala blockpage detected")
+            if resp.status_code in (403, 451, 502, 503):
+                # ISP DNS poisoning (e.g. Nawala block IP returning 503/403) — verify against DoH IP
+                raise ConnectionError(f"Potential ISP block HTTP {resp.status_code}")
+            return resp
+        except Exception as exc:
+            last_exc = exc
 
     # Isolated DoH direct-IP fallback (SSRF-safe: doh_lookup only returns safe public IPs)
     doh_ip = doh_lookup(host)
@@ -181,8 +202,15 @@ def _http_get_with_doh_fallback(client: httpx.Client, target_url: str, headers: 
         req_headers = dict(headers)
         req_headers["Host"] = host
         ext = {"sni_hostname": host} if proto == "https" else {}
-        return client.get(ip_url, headers=req_headers, extensions=ext, follow_redirects=False)
+        try:
+            return client.get(ip_url, headers=req_headers, extensions=ext, follow_redirects=False)
+        except Exception:
+            if first_resp is not None:
+                return first_resp
+            raise
 
+    if first_resp is not None:
+        return first_resp
     if last_exc is not None:
         raise last_exc
     raise ConnectionError(f"Gagal menghubungi {target_url}")

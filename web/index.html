@@ -30,7 +30,8 @@
         <div>
           <div class="brand-title">
             FlareSuite
-            <span class="brand-badge" id="appVersionBadge" style="cursor: pointer;" title="Klik untuk melihat Log Update">v2.1.3</span>
+            <span class="brand-badge" id="appVersionBadge" style="cursor: pointer;"
+              title="Klik untuk melihat Log Update">v2.2.7</span>
           </div>
         </div>
       </div>
@@ -152,8 +153,7 @@
               <path d="m21 21-4.3-4.3" />
             </svg>
             <input type="text" id="quickTraceInput" class="input"
-              placeholder="Lacak redirect cepat (cth: domain.com)..."
-              style="font-family: var(--font-mono);">
+              placeholder="Lacak redirect cepat (cth: domain.com)..." style="font-family: var(--font-mono);">
             <button class="btn btn-primary" id="btnQuickTrace">Lacak Live</button>
           </div>
           <div id="quickTraceResult" style="font-family: var(--font-mono); font-size: 12px; display: none;"></div>
@@ -413,8 +413,7 @@
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
           <input type="text" id="checkerSingleInput" class="input"
-            placeholder="Masukkan URL atau domain (cth: domain.com/promo)..."
-            style="font-family: var(--font-mono);">
+            placeholder="Masukkan URL atau domain (cth: domain.com/promo)..." style="font-family: var(--font-mono);">
           <button class="btn btn-primary" id="btnCheckerSingleTrace" style="min-width: 140px;">Lacak Redirect</button>
         </div>
         <div id="checkerSingleResultBox"
@@ -701,9 +700,11 @@
         </div>
 
         <!-- SEARCH & ADVANCED FILTER BAR -->
-        <div style="display: grid; grid-template-columns: 1.4fr 170px 190px 210px auto; gap: 10px; margin-bottom: 12px;">
+        <div
+          style="display: grid; grid-template-columns: 1.4fr 170px 190px 210px auto; gap: 10px; margin-bottom: 12px;">
           <div>
-            <input type="text" id="portfolioSearchInput" class="input" placeholder="Cari domain, alias CF, tag, atau catatan...">
+            <input type="text" id="portfolioSearchInput" class="input"
+              placeholder="Cari domain, alias CF, tag, atau catatan...">
           </div>
           <div>
             <select id="portfolioRegistrarFilter" class="select">
@@ -746,7 +747,8 @@
           <button class="btn btn-sm btn-ghost" id="btnPfBulkRemoveTag" disabled>- Tag</button>
           <button class="btn btn-sm btn-danger" id="btnPfBulkDrop" disabled>Tandai Drop</button>
           <button class="btn btn-sm btn-ghost" id="btnPfBulkRestore" disabled>Pulihkan (Keep)</button>
-          <span style="margin-left: auto; color: var(--text-muted); font-size: 11px;" id="pfSortHint">Urutan: Terdekat Expired</span>
+          <span style="margin-left: auto; color: var(--text-muted); font-size: 11px;" id="pfSortHint">Urutan: Terdekat
+            Expired</span>
         </div>
 
         <!-- DOMAINS DATA TABLE (COMPACT SINGLE-LINE LAYOUT) -->
@@ -758,7 +760,8 @@
                   <input type="checkbox" id="pfSelectAllCheckbox" title="Pilih semua di halaman ini">
                 </th>
                 <th style="width: 44px; text-align: center;">No</th>
-                <th style="min-width: 220px;">Domain <span style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span></th>
+                <th style="min-width: 220px;">Domain <span
+                    style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span></th>
                 <th style="min-width: 170px;">Registrar &amp; Akun</th>
                 <th style="min-width: 210px;">Expired (Sisa Hari)</th>
                 <th style="min-width: 175px;">NS (CF / Parkir)</th>
@@ -795,17 +798,20 @@
     <!-- ========================================== -->
     <section class="tab-panel" id="panel-pilot">
       <!-- DNS UTILITIES BAR -->
-      <div class="card" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; margin-bottom: 16px;">
+      <div class="card"
+        style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; margin-bottom: 16px;">
         <span style="font-size: 13px; font-weight: 600; color: var(--text-secondary);">Utilitas DNS</span>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button class="btn btn-sm" id="btnPilotOpenSubdomains" title="Buat A-Record banyak subdomain sekaligus lintas akun CF">
+          <button class="btn btn-sm" id="btnPilotOpenSubdomains"
+            title="Buat A-Record banyak subdomain sekaligus lintas akun CF">
             <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
               <path d="M12 5v14" />
               <path d="M5 12h14" />
             </svg>
             <span>Bulk Subdomain</span>
           </button>
-          <button class="btn btn-sm" id="btnPilotOpenUpdateIp" title="Ganti / Update IP domain atau subdomain massal (auto-detect akun CF)">
+          <button class="btn btn-sm" id="btnPilotOpenUpdateIp"
+            title="Ganti / Update IP domain atau subdomain massal (auto-detect akun CF)">
             <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
               <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
               <path d="M3 3v5h5" />
@@ -814,7 +820,8 @@
             </svg>
             <span>Ganti IP Massal</span>
           </button>
-          <button class="btn btn-sm" id="btnPilotOpenCheckIp" title="Cek IP Publik, IP Origin CF &amp; deteksi profil akun CF">
+          <button class="btn btn-sm" id="btnPilotOpenCheckIp"
+            title="Cek IP Publik, IP Origin CF &amp; deteksi profil akun CF">
             <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
               <circle cx="11" cy="11" r="8" />
               <path d="m21 21-4.3-4.3" />
@@ -971,7 +978,8 @@
                   <th style="width: 135px;">Target IPv4</th>
                   <th style="width: 80px;">Profil CF</th>
                   <th style="width: 80px;">Status</th>
-                  <th style="min-width: 195px;">Nameservers <span style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span></th>
+                  <th style="min-width: 195px;">Nameservers <span
+                      style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span></th>
                   <th style="min-width: 130px;">Keterangan</th>
                   <th style="width: 44px; text-align: right;">Aksi</th>
                 </tr>
@@ -1139,10 +1147,12 @@
 
           <!-- RESULTS TABLE & EXPORT -->
           <div style="display: flex; flex-direction: column;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <div style="font-weight: 600; font-size: 13px;">Hasil Pengecekan Real-Time</div>
-                <span id="radarLiveStatusPill" class="badge badge-neutral" style="display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px;">
+                <span id="radarLiveStatusPill" class="badge badge-neutral"
+                  style="display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px;">
                   <span class="status-dot neutral" id="radarLiveStatusDot"></span>
                   <span id="radarLiveStatusText">Siap</span>
                 </span>
@@ -1215,7 +1225,8 @@
 
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.6;">
             Izin Custom API Token (Scope: <strong>All zones</strong>):
-            <code>DNS:Edit</code>, <code>Single Redirect:Edit</code>, <code>Zone:Edit</code>, <code>Zone Settings:Edit</code>.
+            <code>DNS:Edit</code>, <code>Single Redirect:Edit</code>, <code>Zone:Edit</code>,
+            <code>Zone Settings:Edit</code>.
           </p>
 
           <div class="form-group">
@@ -1319,7 +1330,7 @@
           <div>
             <div style="font-size: 16px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 10px;">
               <span>Versi Aplikasi</span>
-              <span class="badge badge-neutral" id="logLocalVersionBadge">v2.1.3</span>
+              <span class="badge badge-neutral" id="logLocalVersionBadge">v2.2.7</span>
               <span id="logUpdateStatusBadge" class="badge badge-success">Memeriksa...</span>
             </div>
             <div id="logUpdateMeta" style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">
@@ -1328,14 +1339,16 @@
           </div>
           <div style="display: flex; gap: 8px; align-items: center;">
             <button type="button" class="btn btn-sm btn-ghost" id="btnCheckUpdateNow">Cek Update</button>
-            <button type="button" class="btn btn-sm btn-primary" id="btnApplyUpdateFromLog" style="display: none;">Update &amp; Restart</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnApplyUpdateFromLog"
+              style="display: none;">Update &amp; Restart</button>
           </div>
         </div>
       </div>
 
       <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start;">
         <div class="card">
-          <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-default);">
+          <div
+            style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-default);">
             Catatan Perubahan
           </div>
           <div id="changelogTimelineContainer" style="display: flex; flex-direction: column; gap: 14px;">
@@ -1344,7 +1357,8 @@
         </div>
 
         <div class="card">
-          <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-default);">
+          <div
+            style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-default);">
             Riwayat Commit
           </div>
           <div id="gitCommitsContainer" style="display: flex; flex-direction: column; gap: 8px;">
@@ -1385,10 +1399,6 @@
             <option value="subdomain">Subdomain (khusus subdomain)</option>
           </select>
         </div>
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
-          <input type="checkbox" id="singlePreservePathCheck">
-          <span>Teruskan Path URL (Preserve Path, cth: <code>/kontak</code> ikut dialihkan)</span>
-        </label>
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost modal-close">Batal</button>
@@ -1421,10 +1431,6 @@
           <textarea id="bulkCustomItemsInput" class="textarea" rows="6"
             placeholder="domain1.com, https://tujuan1.com&#10;domain2.com, https://tujuan2.com"></textarea>
         </div>
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 14px;">
-          <input type="checkbox" id="bulkPreservePathCheck">
-          <span>Preserve Path (Teruskan sub-path ke URL tujuan)</span>
-        </label>
         <div class="form-group" style="margin-bottom: 0;">
           <label class="form-label">Kebijakan Jika Ditemukan Rule Non-FlareSuite di Cloudflare:</label>
           <select id="bulkForeignRulePolicySelect" class="select">
@@ -1457,8 +1463,11 @@
         <button class="btn btn-sm btn-ghost modal-close">&times;</button>
       </div>
       <div class="modal-body">
-        <div id="foreignConflictBanner" style="margin-bottom: 14px; padding: 10px 14px; background: rgba(245, 124, 0, 0.12); border: 1px solid rgba(245, 124, 0, 0.35); border-radius: 8px; font-size: 12.5px; color: var(--text-primary); line-height: 1.5;">
-          Domain di bawah ini <strong>DITAHAN (belum diproses)</strong> karena sudah memiliki rule redirect di luar FlareSuite. Pilih domain yang ingin Anda hapus rule lamanya lalu buat rule 301 FlareSuite baru, atau abaikan untuk membiarkan rule lama tetap utuh.
+        <div id="foreignConflictBanner"
+          style="margin-bottom: 14px; padding: 10px 14px; background: rgba(245, 124, 0, 0.12); border: 1px solid rgba(245, 124, 0, 0.35); border-radius: 8px; font-size: 12.5px; color: var(--text-primary); line-height: 1.5;">
+          Domain di bawah ini <strong>DITAHAN (belum diproses)</strong> karena sudah memiliki rule redirect di luar
+          FlareSuite. Pilih domain yang ingin Anda hapus rule lamanya lalu buat rule 301 FlareSuite baru, atau abaikan
+          untuk membiarkan rule lama tetap utuh.
         </div>
         <div style="max-height: 360px; overflow-y: auto; border: 1px solid var(--border-default); border-radius: 8px;">
           <table class="data-table" style="margin: 0;">
@@ -1602,10 +1611,13 @@
         <button class="btn btn-sm btn-ghost modal-close">&times;</button>
       </div>
       <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
+        <div
+          style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
           <div style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.5;">
-            Beri nama alias untuk tiap pasangan Nameserver (cth: <strong>CF GC ASLI</strong>, <strong>CF GC</strong>).<br>
-            Domain tanpa NS (seperti <strong>Namecheap</strong>): <strong id="pfMissingNsCount" style="color: #fbbf24;">0</strong> domain.
+            Beri nama alias untuk tiap pasangan Nameserver (cth: <strong>CF GC ASLI</strong>, <strong>CF
+              GC</strong>).<br>
+            Domain tanpa NS (seperti <strong>Namecheap</strong>): <strong id="pfMissingNsCount"
+              style="color: #fbbf24;">0</strong> domain.
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
             <span id="pfNsBackfillStatus" style="font-size: 12px; color: var(--text-muted);"></span>
@@ -1624,7 +1636,8 @@
             </thead>
             <tbody id="tbodyPortfolioNsProfiles">
               <tr>
-                <td colspan="4" style="text-align: center; padding: 24px; color: var(--text-muted);">Memuat profil Nameserver...</td>
+                <td colspan="4" style="text-align: center; padding: 24px; color: var(--text-muted);">Memuat profil
+                  Nameserver...</td>
               </tr>
             </tbody>
           </table>
@@ -1648,15 +1661,18 @@
       <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
         <!-- REGISTRAR HEALTH SUMMARY -->
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;">
-          <div style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
+          <div
+            style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
             <div style="font-size: 11px; color: var(--text-muted);">Terhubung (Connected)</div>
             <div style="font-size: 18px; font-weight: 700; color: #34d399;" id="pfHealthConnected">0</div>
           </div>
-          <div style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
+          <div
+            style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
             <div style="font-size: 11px; color: var(--text-muted);">Gagal (Failed)</div>
             <div style="font-size: 18px; font-weight: 700; color: #f87171;" id="pfHealthFailed">0</div>
           </div>
-          <div style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
+          <div
+            style="padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 8px;">
             <div style="font-size: 11px; color: var(--text-muted);">Belum Dicek</div>
             <div style="font-size: 18px; font-weight: 700; color: var(--text-secondary);" id="pfHealthUnknown">0</div>
           </div>
@@ -2072,23 +2088,31 @@
         <button class="btn btn-sm btn-ghost modal-close">&times;</button>
       </div>
       <div class="modal-body" style="padding: 16px 18px; max-height: 78vh; overflow-y: auto;">
-        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px;">
-          <div style="font-size: 12px; font-weight: 600; color: #e5e7eb; margin-bottom: 8px;">Quick Prefix Generator</div>
+        <div
+          style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px;">
+          <div style="font-size: 12px; font-weight: 600; color: #e5e7eb; margin-bottom: 8px;">Quick Prefix Generator
+          </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center;">
-            <input type="text" id="pilotSubGenPrefixes" class="input" placeholder="Prefix (pisah koma, cth: m, login, daftar)">
-            <input type="text" id="pilotSubGenRoots" class="input" placeholder="Domain induk (pisah koma, cth: domain1.com, domain2.com)">
+            <input type="text" id="pilotSubGenPrefixes" class="input"
+              placeholder="Prefix (pisah koma, cth: m, login, daftar)">
+            <input type="text" id="pilotSubGenRoots" class="input"
+              placeholder="Domain induk (pisah koma, cth: domain1.com, domain2.com)">
             <button type="button" class="btn btn-sm" id="btnPilotSubGenerate">Generate</button>
           </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; margin-bottom: 12px;">
           <div>
-            <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">Daftar Subdomain (1 per baris, format: <code>sub.domain.com</code> atau <code>sub.domain.com, 103.1.2.3</code>)</label>
-            <textarea id="pilotSubdomainsInput" class="textarea" rows="6" placeholder="m.domain.com&#10;login.domain.com, 152.42.243.28"></textarea>
+            <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">Daftar
+              Subdomain (1 per baris, format: <code>sub.domain.com</code> atau
+              <code>sub.domain.com, 103.1.2.3</code>)</label>
+            <textarea id="pilotSubdomainsInput" class="textarea" rows="6"
+              placeholder="m.domain.com&#10;login.domain.com, 152.42.243.28"></textarea>
           </div>
           <div style="display: flex; flex-direction: column; gap: 10px;">
             <div>
-              <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">Target IPv4 Default</label>
+              <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">Target
+                IPv4 Default</label>
               <input type="text" id="pilotSubDefaultIp" class="input" placeholder="cth: 152.42.243.28">
             </div>
             <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;">
@@ -2096,7 +2120,8 @@
               <span>Aktifkan Cloudflare Proxy (CDN)</span>
             </label>
             <div style="display: flex; gap: 8px; margin-top: auto;">
-              <button type="button" class="btn btn-primary" id="btnPilotRunSubdomains" style="flex: 1;">Buat Subdomain</button>
+              <button type="button" class="btn btn-primary" id="btnPilotRunSubdomains" style="flex: 1;">Buat
+                Subdomain</button>
               <button type="button" class="btn btn-ghost" id="btnPilotSubClear">Bersihkan</button>
             </div>
           </div>
@@ -2107,7 +2132,9 @@
             <span id="pilotSubProgressLabel" style="color: #fff;">Memproses subdomain...</span>
             <span id="pilotSubProgressCount" style="color: var(--brand); font-weight: 600;">0 / 0</span>
           </div>
-          <div class="progress-bar-container"><div class="progress-bar-fill" id="pilotSubProgressBar"></div></div>
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="pilotSubProgressBar"></div>
+          </div>
         </div>
 
         <div class="table-container" style="max-height: 260px; overflow-y: auto;">
@@ -2123,7 +2150,10 @@
               </tr>
             </thead>
             <tbody id="pilotSubResultsBody">
-              <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">Hasil pembuatan subdomain akan muncul di sini.</td></tr>
+              <tr>
+                <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">Hasil pembuatan
+                  subdomain akan muncul di sini.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -2143,12 +2173,16 @@
       <div class="modal-body" style="padding: 16px 18px; max-height: 78vh; overflow-y: auto;">
         <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; margin-bottom: 12px;">
           <div>
-            <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">Daftar Domain / Subdomain (1 per baris, format: <code>domain.com</code> atau <code>domain.com, 103.1.2.3</code>)</label>
-            <textarea id="pilotUpdateIpInput" class="textarea" rows="6" placeholder="domain1.com&#10;sub.domain2.com, 152.42.243.28"></textarea>
+            <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">Daftar
+              Domain / Subdomain (1 per baris, format: <code>domain.com</code> atau
+              <code>domain.com, 103.1.2.3</code>)</label>
+            <textarea id="pilotUpdateIpInput" class="textarea" rows="6"
+              placeholder="domain1.com&#10;sub.domain2.com, 152.42.243.28"></textarea>
           </div>
           <div style="display: flex; flex-direction: column; gap: 10px;">
             <div>
-              <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">Target IPv4 Baru (Default)</label>
+              <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">Target
+                IPv4 Baru (Default)</label>
               <input type="text" id="pilotUpdateIpDefault" class="input" placeholder="cth: 152.42.243.28">
             </div>
             <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;">
@@ -2160,7 +2194,8 @@
               <span>Update juga A-Record <code>www</code> (untuk root domain)</span>
             </label>
             <div style="display: flex; gap: 8px; margin-top: auto;">
-              <button type="button" class="btn btn-primary" id="btnPilotRunUpdateIp" style="flex: 1;">Update IP Sekarang</button>
+              <button type="button" class="btn btn-primary" id="btnPilotRunUpdateIp" style="flex: 1;">Update IP
+                Sekarang</button>
               <button type="button" class="btn btn-ghost" id="btnPilotUpdateIpClear">Bersihkan</button>
             </div>
           </div>
@@ -2171,7 +2206,9 @@
             <span id="pilotUpdateIpProgressLabel" style="color: #fff;">Memperbarui IP...</span>
             <span id="pilotUpdateIpProgressCount" style="color: var(--brand); font-weight: 600;">0 / 0</span>
           </div>
-          <div class="progress-bar-container"><div class="progress-bar-fill" id="pilotUpdateIpProgressBar"></div></div>
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="pilotUpdateIpProgressBar"></div>
+          </div>
         </div>
 
         <div class="table-container" style="max-height: 260px; overflow-y: auto;">
@@ -2188,7 +2225,10 @@
               </tr>
             </thead>
             <tbody id="pilotUpdateIpResultsBody">
-              <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">Hasil perubahan IP akan muncul di sini.</td></tr>
+              <tr>
+                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">Hasil perubahan IP
+                  akan muncul di sini.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -2206,8 +2246,10 @@
         <button class="btn btn-sm btn-ghost modal-close">&times;</button>
       </div>
       <div class="modal-body" style="padding: 16px 18px; max-height: 80vh; overflow-y: auto;">
-        <div style="display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: stretch; margin-bottom: 12px;">
-          <textarea id="pilotCheckIpInput" class="textarea" rows="4" placeholder="Tempel daftar domain atau subdomain (1 per baris)...&#10;contoh.com&#10;sub.contoh.com"></textarea>
+        <div
+          style="display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: stretch; margin-bottom: 12px;">
+          <textarea id="pilotCheckIpInput" class="textarea" rows="4"
+            placeholder="Tempel daftar domain atau subdomain (1 per baris)...&#10;contoh.com&#10;sub.contoh.com"></textarea>
           <div style="display: flex; flex-direction: column; gap: 6px; min-width: 170px;">
             <button type="button" class="btn btn-primary" id="btnPilotRunCheckIp">Mulai Cek IP &amp; CF</button>
             <button type="button" class="btn btn-sm btn-ghost" id="btnPilotCheckIpCopy" disabled>Copy Hasil</button>
@@ -2220,7 +2262,9 @@
             <span id="pilotCheckIpProgressLabel" style="color: #fff;">Mengecek IP &amp; profil Cloudflare...</span>
             <span id="pilotCheckIpProgressCount" style="color: var(--brand); font-weight: 600;">0 / 0</span>
           </div>
-          <div class="progress-bar-container"><div class="progress-bar-fill" id="pilotCheckIpProgressBar"></div></div>
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="pilotCheckIpProgressBar"></div>
+          </div>
         </div>
 
         <div class="table-container" style="max-height: 330px; overflow-y: auto;">
@@ -2232,12 +2276,16 @@
                 <th>IP Publik</th>
                 <th>IP Origin (CF)</th>
                 <th>Profil Akun CF</th>
-                <th>Nameservers <span style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span></th>
+                <th>Nameservers <span style="font-weight: 400; opacity: 0.65; text-transform: none;">(klik copy)</span>
+                </th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody id="pilotCheckIpResultsBody">
-              <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 28px;">Masukkan daftar domain di atas lalu klik <strong>Mulai Cek IP &amp; CF</strong>.</td></tr>
+              <tr>
+                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 28px;">Masukkan daftar
+                  domain di atas lalu klik <strong>Mulai Cek IP &amp; CF</strong>.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -2258,12 +2306,14 @@
         <button class="btn btn-sm btn-ghost modal-close">&times;</button>
       </div>
       <div class="modal-body" style="padding: 16px 18px; max-height: 76vh; overflow-y: auto;">
-        <div id="dnsInfoLoadingBox" style="text-align: center; color: var(--text-muted); padding: 28px; font-size: 13px;">
+        <div id="dnsInfoLoadingBox"
+          style="text-align: center; color: var(--text-muted); padding: 28px; font-size: 13px;">
           Memuat informasi IP &amp; DNS dari Cloudflare...
         </div>
         <div id="dnsInfoContentBox" style="display: none;">
           <!-- IPv4 + QUICK UPDATE IP -->
-          <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; margin-bottom: 14px; background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px;">
+          <div
+            style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; margin-bottom: 14px; background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px;">
             <div>
               <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">IPv4 Origin (klik copy)</div>
               <div id="dnsInfoIpChipWrap"></div>
@@ -2271,30 +2321,38 @@
             <div>
               <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Ganti IP Cepat</div>
               <div style="display: flex; gap: 6px;">
-                <input type="text" id="dnsInfoNewIpInput" class="input" placeholder="IPv4 baru..." style="height: 30px; font-size: 12px; font-family: var(--font-mono);">
-                <button type="button" class="btn btn-sm btn-primary" id="btnDnsInfoUpdateIp" style="white-space: nowrap;">Simpan IP</button>
+                <input type="text" id="dnsInfoNewIpInput" class="input" placeholder="IPv4 baru..."
+                  style="height: 30px; font-size: 12px; font-family: var(--font-mono);">
+                <button type="button" class="btn btn-sm btn-primary" id="btnDnsInfoUpdateIp"
+                  style="white-space: nowrap;">Ubah IP</button>
               </div>
             </div>
           </div>
 
           <!-- NAMESERVERS -->
           <div style="margin-bottom: 14px;">
-            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Nameservers Cloudflare (klik copy)</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Nameservers Cloudflare (klik
+              copy)</div>
             <div id="dnsInfoNsWrap" class="pilot-ns-wrap"></div>
           </div>
 
           <!-- QUICK ADD SUBDOMAIN -->
-          <div style="margin-bottom: 14px; background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px;">
-            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Tambah Subdomain (A Record)</div>
+          <div
+            style="margin-bottom: 14px; background: rgba(255,255,255,0.025); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px;">
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Tambah Subdomain (A Record)
+            </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: center;">
-              <input type="text" id="dnsInfoSubPrefix" class="input" placeholder="Prefix (cth: m, login)" style="height: 30px; font-size: 12px;">
-              <input type="text" id="dnsInfoSubIp" class="input" placeholder="Target IPv4" style="height: 30px; font-size: 12px; font-family: var(--font-mono);">
+              <input type="text" id="dnsInfoSubPrefix" class="input" placeholder="Prefix (cth: m, login)"
+                style="height: 30px; font-size: 12px;">
+              <input type="text" id="dnsInfoSubIp" class="input" placeholder="Target IPv4"
+                style="height: 30px; font-size: 12px; font-family: var(--font-mono);">
               <button type="button" class="btn btn-sm btn-primary" id="btnDnsInfoAddSub">Tambah</button>
             </div>
           </div>
 
           <!-- DNS RECORDS LIST -->
-          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Daftar DNS Record (A / AAAA / CNAME)</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">Daftar DNS Record (A / AAAA /
+            CNAME)</div>
           <div class="table-container" style="max-height: 220px; overflow-y: auto;">
             <table class="table pilot-compact-table">
               <thead>
@@ -2319,7 +2377,8 @@
   <div class="modal-overlay" id="modalBulkRedirectReport">
     <div class="modal-content" style="max-width: 860px; width: 95%;">
       <div class="modal-header" style="border-bottom: 1px solid var(--border-default);">
-        <h3 style="font-size: 15px; font-weight: 600; color: #fff;">Laporan Bulk Redirect — Domain Gagal / Tidak Ada di Akun CF</h3>
+        <h3 style="font-size: 15px; font-weight: 600; color: #fff;">Laporan Bulk Redirect — Domain Gagal / Tidak Ada di
+          Akun CF</h3>
         <button class="btn btn-sm btn-ghost modal-close">&times;</button>
       </div>
       <div class="modal-body" style="padding: 16px 18px; max-height: 75vh; overflow-y: auto;">
@@ -2339,10 +2398,13 @@
           </table>
         </div>
       </div>
-      <div class="modal-footer" style="border-top: 1px solid var(--border-default); justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+      <div class="modal-footer"
+        style="border-top: 1px solid var(--border-default); justify-content: space-between; flex-wrap: wrap; gap: 8px;">
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-sm btn-primary" id="btnBulkReportCopyNotFound">Copy Domain Tidak Ada di CF</button>
-          <button type="button" class="btn btn-sm btn-ghost" id="btnBulkReportCopyAllFailed">Copy Semua Domain Gagal</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnBulkReportCopyNotFound">Copy Domain Tidak Ada di
+            CF</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btnBulkReportCopyAllFailed">Copy Semua Domain
+            Gagal</button>
         </div>
         <button type="button" class="btn btn-sm btn-ghost modal-close">Tutup</button>
       </div>
@@ -2352,9 +2414,11 @@
   <!-- ========================================== -->
   <!-- MANDATORY FORCE-UPDATE BLOCKING MODAL      -->
   <!-- ========================================== -->
-  <div class="modal-overlay" id="modalForceUpdate" style="z-index: 99999; background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(4px);">
+  <div class="modal-overlay" id="modalForceUpdate"
+    style="z-index: 99999; background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(4px);">
     <div class="modal-content" style="max-width: 580px; border: 1px solid rgba(239, 68, 68, 0.55);">
-      <div class="modal-header" style="border-bottom: 1px solid var(--border-default); background: rgba(139, 0, 0, 0.18);">
+      <div class="modal-header"
+        style="border-bottom: 1px solid var(--border-default); background: rgba(139, 0, 0, 0.18);">
         <h3 style="font-size: 15px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 8px;">
           <svg class="svg-icon" viewBox="0 0 24 24" style="color: #f87171;">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -2366,25 +2430,36 @@
       </div>
       <div class="modal-body" style="padding: 18px;">
         <div id="forceUpdateDescText" style="font-size: 13px; color: #e5e7eb; line-height: 1.55; margin-bottom: 12px;">
-          Terdapat versi terbaru <strong>FlareSuite</strong> di GitHub. Disarankan untuk memperbarui agar mendapatkan fitur &amp; perbaikan terbaru.
+          Terdapat versi terbaru <strong>FlareSuite</strong> di GitHub. Disarankan untuk memperbarui agar mendapatkan
+          fitur &amp; perbaikan terbaru.
         </div>
-        <div id="forceUpdateVersionCompare" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
-          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px;">
+        <div id="forceUpdateVersionCompare"
+          style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
+          <div
+            style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px;">
             <div style="font-size: 11px; color: var(--text-muted);">Versi Anda Saat Ini</div>
-            <div id="forceUpdateLocalVer" style="font-size: 14px; font-weight: 600; color: #f87171; margin-top: 2px;">-</div>
+            <div id="forceUpdateLocalVer" style="font-size: 14px; font-weight: 600; color: #f87171; margin-top: 2px;">-
+            </div>
           </div>
-          <div style="background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 6px; padding: 10px 12px;">
+          <div
+            style="background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 6px; padding: 10px 12px;">
             <div style="font-size: 11px; color: var(--text-muted);">Versi Terbaru di GitHub</div>
-            <div id="forceUpdateRemoteVer" style="font-size: 14px; font-weight: 600; color: #34d399; margin-top: 2px;">-</div>
+            <div id="forceUpdateRemoteVer" style="font-size: 14px; font-weight: 600; color: #34d399; margin-top: 2px;">-
+            </div>
           </div>
         </div>
-        <div style="font-size: 12px; font-weight: 600; color: #e5e7eb; margin-bottom: 6px;">Apa yang baru di update ini:</div>
-        <div id="forceUpdateChangelogBox" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; max-height: 190px; overflow-y: auto; font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
+        <div style="font-size: 12px; font-weight: 600; color: #e5e7eb; margin-bottom: 6px;">Apa yang baru di update ini:
         </div>
-        <div id="forceUpdateStatusMsg" style="display: none; margin-top: 12px; font-size: 12px; padding: 8px 12px; border-radius: 6px;"></div>
+        <div id="forceUpdateChangelogBox"
+          style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; max-height: 190px; overflow-y: auto; font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
+        </div>
+        <div id="forceUpdateStatusMsg"
+          style="display: none; margin-top: 12px; font-size: 12px; padding: 8px 12px; border-radius: 6px;"></div>
       </div>
-      <div class="modal-footer" style="border-top: 1px solid var(--border-default); justify-content: flex-end; gap: 10px;">
-        <button type="button" class="btn btn-ghost" id="btnForceUpdateLater" style="display: none;">Nanti Saja (Ingatkan 2 Jam Lagi)</button>
+      <div class="modal-footer"
+        style="border-top: 1px solid var(--border-default); justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-ghost" id="btnForceUpdateLater" style="display: none;">Nanti Saja (Ingatkan
+          2 Jam Lagi)</button>
         <button type="button" class="btn btn-primary" id="btnForceUpdateNow">Update Sekarang &amp; Restart</button>
       </div>
     </div>

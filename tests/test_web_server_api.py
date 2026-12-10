@@ -174,3 +174,49 @@ def test_delete_matching_redirects_reports_and_deletes_foreign_rule(monkeypatch)
     assert res_force["deleted"] == 1
     assert res_force["foreign_rules"] == []
     assert deleted_ids == [("r1", True)]
+
+
+def test_strict_csp_has_no_unsafe_inline_script_src(live_server_port):
+    st, hdrs, _ = _http_req(live_server_port, "GET", "/api/accounts")
+    assert st == 200
+    csp = hdrs.get("Content-Security-Policy", "")
+    assert "script-src 'self';" in csp
+    assert "script-src 'self' 'unsafe-inline'" not in csp
+
+
+def test_exclusive_http_server_disables_reuse_address():
+    from web.server import ExclusiveThreadingHTTPServer
+    assert ExclusiveThreadingHTTPServer.allow_reuse_address is False
+
+
+def test_all_bulk_endpoints_enforce_max_items_limit(live_server_port):
+    oversized_redirect = [{"source": f"d{i}.example.com", "target": "https://target.com/"} for i in range(1005)]
+    st1, _, _ = _http_req(live_server_port, "POST", "/api/redirect/bulk/start", body={"items": oversized_redirect})
+    assert st1 == 400
+
+    oversized_zones = [{"zone_id": f"z{i}", "domain": f"d{i}.example.com"} for i in range(1005)]
+    st2, _, _ = _http_req(live_server_port, "POST", "/api/redirect/delete-bulk/start", body={"zones": oversized_zones})
+    assert st2 == 400
+
+    oversized_doms = [f"d{i}.example.com" for i in range(1005)]
+    st3, _, _ = _http_req(live_server_port, "POST", "/api/redirect/check-live", body={"domains": oversized_doms})
+    assert st3 == 400
+
+    st4, _, _ = _http_req(live_server_port, "POST", "/api/indexradar/start", body={"domains": oversized_doms})
+    assert st4 == 400
+
+    st5, _, _ = _http_req(live_server_port, "POST", "/api/checker/bulk/start", body={"items": oversized_doms})
+    assert st5 == 400
+
+
+def test_pilot_task_clear_endpoint(live_server_port):
+    st, _, raw = _http_req(live_server_port, "POST", "/api/pilot/task/clear", body={})
+    assert st == 200
+    assert json.loads(raw).get("success") is True
+
+
+def test_extract_root_for_zone_handles_multi_part_tlds():
+    from web.server import _extract_root_for_zone
+    assert _extract_root_for_zone("portal.agen138-resmi.com") == "agen138-resmi.com"
+    assert _extract_root_for_zone("sub.domain.co.id") == "domain.co.id"
+    assert _extract_root_for_zone("example.com") == "example.com"

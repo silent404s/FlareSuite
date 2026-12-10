@@ -469,27 +469,44 @@ def probe_single_step(url: str, timeout: float = 4.0) -> Tuple[Optional[int], Op
     if parsed.query:
         path_part += "?" + parsed.query
 
-    # 1. Standard connection (follow_redirects=False) — with SSRF protection
+    # Reject literal private/loopback IPs and local hostnames immediately (SSRF protection)
+    if not host or host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
+        return None, None, False
+    try:
+        ipaddress.ip_address(host)
+        if not is_safe_public_ip(host):
+            return None, None, False
+    except ValueError:
+        pass
+
+    # 1. Standard connection (follow_redirects=False) — detect Nawala DNS poisoning (e.g. AAAA -> ::1)
+    local_dns_poisoned = False
     try:
         resolved_infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-        for info in resolved_infos:
-            if not is_safe_public_ip(info[4][0]):
-                return None, None, False
+        if any(not is_safe_public_ip(info[4][0]) for info in resolved_infos):
+            local_dns_poisoned = True
     except Exception:
         pass
 
-    for proto in schemes:
-        try:
-            test_u = f"{proto}://{host}{path_part}"
-            with httpx.Client(timeout=timeout, verify=False, follow_redirects=False) as client:
-                r = client.get(test_u, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) FlareRedirect/1.4"})
-                loc = r.headers.get("Location") if hasattr(r, "headers") else None
-                body_lower = (getattr(r, "text", "") or "").lower()
-                is_nawala = any(kw in body_lower for kw in ["internet-positif", "trustpositif", "uzone.id", "blokir.telkom", "mercusuar"])
-                if not is_nawala:
-                    return r.status_code, loc, False
-        except Exception:
-            pass
+    first_fallback: Optional[Tuple[int, Optional[str]]] = None
+    if not local_dns_poisoned:
+        for proto in schemes:
+            try:
+                test_u = f"{proto}://{host}{path_part}"
+                with httpx.Client(timeout=timeout, verify=False, follow_redirects=False) as client:
+                    r = client.get(test_u, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) FlareRedirect/1.4"})
+                    loc = r.headers.get("Location") if hasattr(r, "headers") else None
+                    loc_lower = (loc or "").lower()
+                    body_lower = (getattr(r, "text", "") or "")[:2048].lower()
+                    is_nawala_loc = any(kw in loc_lower for kw in ("internetpositif", "trustpositif", "uzone.id", "blokir.telkom", "mercusuar", "lamanlabuh", "nawala"))
+                    is_nawala_body = any(kw in body_lower for kw in ("internet-positif", "trustpositif", "uzone.id", "blokir.telkom", "mercusuar", "lamanlabuh", "internet sehat"))
+                    is_suspicious_block = r.status_code in (403, 451, 502, 503)
+                    if not is_nawala_loc and not is_nawala_body and not is_suspicious_block:
+                        return r.status_code, loc, False
+                    if is_suspicious_block and first_fallback is None:
+                        first_fallback = (r.status_code, loc)
+            except Exception:
+                pass
 
     # 2. Nawala / ISP Block bypass via DoH (SSRF-protected: safe public Anycast IPs only)
     ips = [ip for ip in resolve_doh_ips(host, timeout=3.0) if is_safe_public_ip(ip)]
@@ -508,6 +525,8 @@ def probe_single_step(url: str, timeout: float = 4.0) -> Tuple[Optional[int], Op
             except Exception:
                 continue
 
+    if first_fallback is not None:
+        return first_fallback[0], first_fallback[1], False
     return None, None, False
 
 

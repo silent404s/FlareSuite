@@ -987,3 +987,7 @@ body {
     grid-template-columns: 1fr;
   }
 }
+.btn-copy-target:hover,
+.btn-filter-target:hover {
+  opacity: 1 !important;
+}

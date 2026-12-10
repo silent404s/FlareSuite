@@ -944,10 +944,10 @@ function renderDomainsTable() {
           ${target !== '-' ? `
             <div style="display: inline-flex; align-items: center; gap: 6px; max-width: 100%;">
               <a href="${safeHref(target)}" target="_blank" rel="noopener noreferrer" style="color: var(--text-primary); text-decoration: underline dotted var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(target)}</a>
-              <button class="btn btn-sm btn-ghost btn-copy-target" data-target="${escapeHtml(target)}" title="Copy target pengalihan (${escapeHtml(target)})" style="padding: 2px 5px; height: 22px; border-radius: 4px; flex-shrink: 0; opacity: 0.7;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
+              <button class="btn btn-sm btn-ghost btn-copy-target" data-target="${escapeHtml(target)}" title="Copy target pengalihan (${escapeHtml(target)})" style="padding: 2px 5px; height: 22px; border-radius: 4px; flex-shrink: 0; opacity: 0.7;">
                 <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" style="width: 12px; height: 12px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               </button>
-              <button class="btn btn-sm btn-ghost btn-filter-target" data-target="${escapeHtml(target)}" title="Filter domain yang mengarah ke target ini" style="padding: 2px 5px; height: 22px; flex-shrink: 0; opacity: 0.7;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
+              <button class="btn btn-sm btn-ghost btn-filter-target" data-target="${escapeHtml(target)}" title="Filter domain yang mengarah ke target ini" style="padding: 2px 5px; height: 22px; flex-shrink: 0; opacity: 0.7;">
                 <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" style="width: 12px; height: 12px;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
               </button>
             </div>
@@ -1348,11 +1348,9 @@ function initRedirectEventListeners() {
   document.getElementById('btnOpenBulkModal')?.addEventListener('click', () => {
     const gt = document.getElementById('bulkGlobalTargetInput');
     const ci = document.getElementById('bulkCustomItemsInput');
-    const pp = document.getElementById('bulkPreservePathCheck');
     const fp = document.getElementById('bulkForeignRulePolicySelect');
     if (gt) gt.value = '';
     if (ci) ci.value = '';
-    if (pp) pp.checked = false;
     if (fp) fp.value = 'skip';
     openModal('modalBulkRedirect');
   });
@@ -1466,7 +1464,6 @@ async function submitSingleRedirect() {
   const source = document.getElementById('singleSourceInput')?.value.trim();
   const target = document.getElementById('singleTargetInput')?.value.trim();
   const coverage = document.getElementById('singleCoverageSelect')?.value || 'all';
-  const preserve = document.getElementById('singlePreservePathCheck')?.checked || false;
 
   if (!source || !target) {
     showToast('Domain asal dan target pengalihan wajib diisi!', 'warning');
@@ -1485,7 +1482,7 @@ async function submitSingleRedirect() {
       source,
       target,
       coverage,
-      preserve_path: preserve,
+      preserve_path: false,
       account_id,
       foreign_rule_policy: 'skip',
     };
@@ -1525,7 +1522,6 @@ async function submitSingleRedirect() {
 async function submitBulkRedirect() {
   const globalTarget = document.getElementById('bulkGlobalTargetInput')?.value.trim();
   const customLines = document.getElementById('bulkCustomItemsInput')?.value.trim();
-  const preserve = document.getElementById('bulkPreservePathCheck')?.checked || false;
   const foreignPolicy = document.getElementById('bulkForeignRulePolicySelect')?.value || 'skip';
 
   const items = [];
@@ -1565,7 +1561,7 @@ async function submitBulkRedirect() {
       const res = await fetch('/api/redirect/bulk/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items, preserve_path: preserve, foreign_rule_policy: foreignPolicy }),
+        body: JSON.stringify({ items, preserve_path: false, foreign_rule_policy: foreignPolicy }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -1725,7 +1721,7 @@ function openForeignConflictModal(conflicts, mode = 'bulk', meta = {}) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             items: selectedItems,
-            preserve_path: Boolean(_foreignConflictCtx.meta?.preserve_path),
+            preserve_path: false,
             foreign_rule_policy: 'replace',
           }),
         });
@@ -2624,7 +2620,7 @@ function renderPilotQueueTable() {
     const nsList = (item.nameservers && item.nameservers.length > 0) ? item.nameservers.slice(0, 2) : [];
     const copyIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
     const nsDisplay = nsList.length > 0
-      ? `<div class="pilot-ns-wrap">${nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" onclick="copyPilotNsChip(this)" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')}</div>`
+      ? `<div class="pilot-ns-wrap">${nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')}</div>`
       : `<span style="color: var(--text-muted); font-size: 12px;">-</span>`;
 
     const detailDisplay = item.detail
@@ -2641,7 +2637,7 @@ function renderPilotQueueTable() {
           <div style="display: flex; align-items: center; gap: 6px;">
             ${proxyDotHtml}
             ${ipDisplay}
-            <button class="btn btn-sm btn-ghost" style="padding: 1px 5px; font-size: 11px; margin-left: auto;" onclick="editPilotQueueIp(${idx})" title="Edit IP domain ini">
+            <button type="button" class="btn btn-sm btn-ghost btn-edit-pilot-ip" data-idx="${idx}" style="padding: 1px 5px; font-size: 11px; margin-left: auto;" title="Edit IP domain ini">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
             </button>
           </div>
@@ -2651,7 +2647,7 @@ function renderPilotQueueTable() {
         <td>${nsDisplay}</td>
         <td>${detailDisplay}</td>
         <td style="text-align: right;">
-          <button class="btn btn-sm btn-danger" style="padding: 2px 6px;" onclick="removePilotQueueItem(${idx})" title="Hapus dari antrian">
+          <button type="button" class="btn btn-sm btn-danger btn-remove-pilot-item" data-idx="${idx}" style="padding: 2px 6px;" title="Hapus dari antrian">
             <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
           </button>
         </td>
@@ -3292,7 +3288,7 @@ function renderRadarTable(results) {
   if (results.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 40px;">
+        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">
           Antrian kosong.
         </td>
       </tr>
@@ -5289,11 +5285,11 @@ async function loadPortfolioAccountsList() {
         : '';
 
       const syncBtn = isGname ?
-        `<button class="btn btn-sm" style="padding: 2px 8px; font-size: 11px; background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3);" onclick="openPortfolioImportModal('excel', ${acc.id})" title="Upload File CSV/Excel Gname">
+        `<button type="button" class="btn btn-sm btn-pf-upload-excel" data-acc-id="${acc.id}" style="padding: 2px 8px; font-size: 11px; background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3);" title="Upload File CSV/Excel Gname">
            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
            <span>Upload</span>
          </button>` :
-        `<button class="btn btn-sm btn-ghost" style="padding: 2px 8px; font-size: 11px;" onclick="startPortfolioSync(${acc.id})" title="Sinkronkan akun ini">
+        `<button type="button" class="btn btn-sm btn-ghost btn-pf-sync-acc" data-acc-id="${acc.id}" style="padding: 2px 8px; font-size: 11px;" title="Sinkronkan akun ini">
            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
            <span>Sync</span>
          </button>`;
@@ -6075,7 +6071,7 @@ async function runPilotCheckIp() {
           : (r.proxied === false ? '<span class="status-dot neutral" title="DNS Only (Proxy OFF)" style="margin-right:5px;"></span>' : '');
         const nsList = (r.nameservers || []).slice(0, 2);
         const nsHtml = nsList.length
-          ? `<div class="pilot-ns-wrap">${nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" onclick="copyPilotNsChip(this)" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')}</div>`
+          ? `<div class="pilot-ns-wrap">${nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')}</div>`
           : '<span style="color:var(--text-muted); font-size:12px;">-</span>';
         return `
           <tr>
@@ -6535,7 +6531,7 @@ async function openDomainDnsInfoModal(zoneId, domainName, accountId) {
         ? '<span class="status-dot redirect" title="Proxied (CDN ON)" style="margin-right:6px;"></span>'
         : (data.proxied === false ? '<span class="status-dot neutral" title="DNS Only" style="margin-right:6px;"></span>' : '');
       if (ipWrap) {
-        ipWrap.innerHTML = `<div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">${proxBadge}<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(ipv4)}" onclick="copyPilotNsChip(this)" title="Klik untuk copy IP">${copyIconSvg}<span style="font-size:13px; font-weight:500;">${escapeHtml(ipv4)}</span></button></div>`;
+        ipWrap.innerHTML = `<div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">${proxBadge}<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(ipv4)}" title="Klik untuk copy IP">${copyIconSvg}<span style="font-size:13px; font-weight:500;">${escapeHtml(ipv4)}</span></button></div>`;
       }
     } else if (ipWrap) {
       ipWrap.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">Belum ada A Record apex</span>';
@@ -6545,7 +6541,7 @@ async function openDomainDnsInfoModal(zoneId, domainName, accountId) {
     if (nsWrap) {
       const nsList = (data.nameservers || []).slice(0, 2);
       nsWrap.innerHTML = nsList.length
-        ? nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" onclick="copyPilotNsChip(this)" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')
+        ? nsList.map(n => `<button type="button" class="ns-chip-copy" data-ns="${escapeHtml(n)}" title="Klik untuk copy ${escapeHtml(n)}">${copyIconSvg}<span>${escapeHtml(n)}</span></button>`).join('')
         : '<span style="font-size:12px; color:var(--text-muted);">-</span>';
     }
 
@@ -6652,6 +6648,45 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 document.addEventListener('click', (e) => {
+  const nsChip = e.target.closest('.ns-chip-copy');
+  if (nsChip) {
+    e.preventDefault();
+    copyPilotNsChip(nsChip);
+    return;
+  }
+
+  const editIpBtn = e.target.closest('.btn-edit-pilot-ip');
+  if (editIpBtn) {
+    e.preventDefault();
+    const idx = parseInt(editIpBtn.getAttribute('data-idx') || '', 10);
+    if (!Number.isNaN(idx)) editPilotQueueIp(idx);
+    return;
+  }
+
+  const rmPilotBtn = e.target.closest('.btn-remove-pilot-item');
+  if (rmPilotBtn) {
+    e.preventDefault();
+    const idx = parseInt(rmPilotBtn.getAttribute('data-idx') || '', 10);
+    if (!Number.isNaN(idx)) removePilotQueueItem(idx);
+    return;
+  }
+
+  const pfUploadBtn = e.target.closest('.btn-pf-upload-excel');
+  if (pfUploadBtn) {
+    e.preventDefault();
+    const accId = parseInt(pfUploadBtn.getAttribute('data-acc-id') || '', 10);
+    if (!Number.isNaN(accId)) openPortfolioImportModal('excel', accId);
+    return;
+  }
+
+  const pfSyncBtn = e.target.closest('.btn-pf-sync-acc');
+  if (pfSyncBtn) {
+    e.preventDefault();
+    const accId = parseInt(pfSyncBtn.getAttribute('data-acc-id') || '', 10);
+    if (!Number.isNaN(accId)) startPortfolioSync(accId);
+    return;
+  }
+
   const subBtn = e.target.closest('.btn-action-subdomain');
   if (subBtn) {
     e.preventDefault();

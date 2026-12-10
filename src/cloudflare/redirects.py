@@ -157,17 +157,6 @@ def get_zone_redirect_ruleset(
         return None, []
 
 
-def is_file_or_endpoint_path(path: str) -> bool:
-    """Checks if a URL path points to an explicit file (e.g. .html, .php, .htm, .aspx, etc.)
-    where appending incoming URI path is invalid.
-    """
-    clean_path = path.rstrip("/")
-    if not clean_path:
-        return False
-    last_segment = clean_path.split("/")[-1]
-    return "." in last_segment and not last_segment.startswith(".")
-
-
 def build_all_incoming_payload(
     source_domain: str,
     destination_url: str,
@@ -189,30 +178,15 @@ def build_all_incoming_payload(
     # Standardize rule naming strictly to: FlareSuite
     rule_desc = description or "FlareSuite"
 
-    # Wajib mematikan Query String pada target redirect (preserve_query_string: false)
+    # Static URL redirect only (Preserve Path & Preserve Query String strictly disabled)
     forced_preserve_query = False
-
-    is_file_target = is_file_or_endpoint_path(parsed.path) or bool(parsed.query)
-
-    if preserve_path and not is_file_target:
-        base_dest = f"{parsed.scheme}://{parsed.netloc}{parsed.path}".rstrip("/")
-        safe_base_dest = escape_cloudflare_string(base_dest)
-        target_expression = f'concat("{safe_base_dest}", http.request.uri.path)'
-        from_value = {
-            "status_code": valid_status,
-            "preserve_query_string": forced_preserve_query,
-            "target_url": {
-                "expression": target_expression,
-            },
-        }
-    else:
-        from_value = {
-            "status_code": valid_status,
-            "preserve_query_string": forced_preserve_query,
-            "target_url": {
-                "value": norm_dest,
-            },
-        }
+    from_value = {
+        "status_code": valid_status,
+        "preserve_query_string": forced_preserve_query,
+        "target_url": {
+            "value": norm_dest,
+        },
+    }
 
     return {
         "action": "redirect",

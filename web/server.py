@@ -11,11 +11,27 @@ import time
 import uuid
 import logging
 import posixpath
+import socket
 import subprocess
 import threading
 
 logger = logging.getLogger("flaresuite")
 MAX_BULK_ITEMS = 1000
+_MULTI_PART_TLDS = frozenset({
+    "co.uk", "org.uk", "ac.uk", "co.id", "or.id", "ac.id", "web.id",
+    "my.id", "biz.id", "sch.id", "com.au", "net.au", "com.br", "com.sg",
+    "com.my", "co.jp", "co.nz", "co.in", "com.tr", "com.mx",
+})
+
+
+def _extract_root_for_zone(host: str) -> str:
+    """Extracts the registrable root domain from a hostname for Cloudflare zone matching."""
+    parts = host.split(".")
+    if len(parts) <= 2:
+        return host
+    if len(parts) >= 3 and ".".join(parts[-2:]) in _MULTI_PART_TLDS:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
@@ -557,7 +573,7 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com data:; "
             "img-src 'self' data: blob:; "
@@ -1231,7 +1247,7 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             target = body.get("target", "").strip()
             coverage = body.get("coverage", "all")
             effective_coverage = "apex" if coverage == "subdomain" else coverage
-            preserve = bool(body.get("preserve_path", False))
+            preserve = False
             account_id = body.get("account_id")
             foreign_policy = (body.get("foreign_rule_policy") or "skip").strip().lower()
 
@@ -1277,12 +1293,15 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
         elif path == "/api/redirect/bulk/start":
             items = body.get("items", [])
-            preserve_path = bool(body.get("preserve_path", False))
+            preserve_path = False
             foreign_policy = (body.get("foreign_rule_policy") or "skip").strip().lower()
             if foreign_policy not in ("skip", "replace", "append"):
                 foreign_policy = "skip"
-            if not items:
+            if not isinstance(items, list) or not items:
                 self._send_error(400, "Daftar item redirect kosong")
+                return
+            if len(items) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimal {MAX_BULK_ITEMS} domain per batch.")
                 return
 
             task_id = str(uuid.uuid4())
@@ -1401,8 +1420,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
         elif path == "/api/redirect/delete-bulk/start" or path == "/api/redirect/delete-bulk":
             zones_to_del = body.get("zones", [])
             include_foreign = bool(body.get("include_foreign", False))
-            if not zones_to_del:
+            if not isinstance(zones_to_del, list) or not zones_to_del:
                 self._send_error(400, "Daftar zones kosong")
+                return
+            if len(zones_to_del) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimal {MAX_BULK_ITEMS} domain per batch.")
                 return
 
             task_id = str(uuid.uuid4())
@@ -1567,8 +1589,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
         elif path == "/api/redirect/check-live":
             domains_to_check = body.get("domains", [])
-            if not domains_to_check:
+            if not isinstance(domains_to_check, list) or not domains_to_check:
                 self._send_error(400, "Daftar domain kosong")
+                return
+            if len(domains_to_check) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimal {MAX_BULK_ITEMS} domain per batch.")
                 return
 
             task_id = str(uuid.uuid4())
@@ -1708,6 +1733,8 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                             acc_id = assigned_prof
 
                         zid = get_zone_attr(found_zone, "id") if found_zone else None
+                        found_zname = (get_zone_attr(found_zone, "name") or "").lower() if found_zone else ""
+                        is_sub_input = bool(found_zname and clean_dom != found_zname)
                         initial_ns = []
                         if found_zone is not None:
                             raw_ns = (
@@ -1728,33 +1755,66 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                         }
 
                         try:
+                            root_for_add = found_zname or _extract_root_for_zone(clean_dom)
+                            is_sub_input = clean_dom != root_for_add
+
                             # 1. Zone Add (if onboarding or zone missing)
-                            if m == "add_zones" or (not zid and m in ("point_ip", "nameservers", "set_ssl")):
-                                z_data = add_zone(clean_dom, account_id=acc_id)
+                            if m == "add_zones":
+                                if not zid:
+                                    z_data = add_zone(root_for_add, account_id=acc_id)
+                                    zid = z_data.get("zone_id")
+                                    res_item["nameservers"] = z_data.get("name_servers", [])
+                                if is_sub_input:
+                                    if not target_ip:
+                                        raise ValueError(f"'{clean_dom}' adalah subdomain dari '{root_for_add}'. Isi Target IPv4 untuk membuat A-Record subdomain.")
+                                    upsert_dns_record(
+                                        zone_id=zid,
+                                        record_type="A",
+                                        name=clean_dom,
+                                        content=target_ip,
+                                        proxied=proxied,
+                                        ttl=1,
+                                        account_id=acc_id,
+                                    )
+                                    res_item["status"] = "Success"
+                                    res_item["details"] = f"Subdomain A-Record dibuat → {target_ip} (Zone: {root_for_add}, Proxy: {'ON' if proxied else 'OFF'})"
+                                else:
+                                    res_item["status"] = "Success"
+                                    res_item["details"] = f"Zone siap (NS: {', '.join(res_item['nameservers'][:2])})"
+                            elif not zid and m in ("point_ip", "nameservers", "set_ssl"):
+                                z_data = add_zone(root_for_add, account_id=acc_id)
                                 zid = z_data.get("zone_id")
                                 res_item["nameservers"] = z_data.get("name_servers", [])
-                                if m == "add_zones":
-                                    res_item["status"] = "Success"
-                                    res_item["details"] = f"Zone dibuat (NS: {', '.join(res_item['nameservers'][:2])})"
 
                             # 2. Point IP
                             if m == "point_ip":
                                 if not zid:
-                                    z_data = add_zone(clean_dom, account_id=acc_id)
+                                    z_data = add_zone(root_for_add, account_id=acc_id)
                                     zid = z_data.get("zone_id")
                                     res_item["nameservers"] = z_data.get("name_servers", [])
 
                                 if not target_ip:
                                     raise ValueError("Target IPv4 belum ditentukan")
 
-                                p_res = point_domain_ip(
-                                    zone_id=zid,
-                                    domain=clean_dom,
-                                    target_ip=target_ip,
-                                    proxied=proxied,
-                                    point_www=point_www,
-                                    account_id=acc_id,
-                                )
+                                if is_sub_input:
+                                    upsert_dns_record(
+                                        zone_id=zid,
+                                        record_type="A",
+                                        name=clean_dom,
+                                        content=target_ip,
+                                        proxied=proxied,
+                                        ttl=1,
+                                        account_id=acc_id,
+                                    )
+                                else:
+                                    point_domain_ip(
+                                        zone_id=zid,
+                                        domain=clean_dom,
+                                        target_ip=target_ip,
+                                        proxied=proxied,
+                                        point_www=point_www,
+                                        account_id=acc_id,
+                                    )
 
                                 # Also apply auto SSL flexible and https if requested
                                 if ssl_mode_choice:
@@ -1769,7 +1829,11 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
                                         pass
 
                                 res_item["status"] = "Success"
-                                res_item["details"] = f"A Record dipointing ke {target_ip} (Proxy: {'ON' if proxied else 'OFF'})"
+                                res_item["details"] = (
+                                    f"Subdomain A Record dipointing ke {target_ip} (Proxy: {'ON' if proxied else 'OFF'})"
+                                    if is_sub_input
+                                    else f"A Record dipointing ke {target_ip} (Proxy: {'ON' if proxied else 'OFF'})"
+                                )
 
                             # 3. SSL Only
                             elif m == "set_ssl":
@@ -2297,6 +2361,12 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
         elif path == "/api/indexradar/start":
             domains = body.get("domains", [])
+            if not isinstance(domains, list) or not domains:
+                self._send_error(400, "Daftar domain kosong.")
+                return
+            if len(domains) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimal {MAX_BULK_ITEMS} domain per batch.")
+                return
             use_cap = bool(body.get("use_captcha", True))
             cap_key = (body.get("captcha_key") or "").strip()
             num_th = _safe_int(body.get("threads", 2), 2, min_val=1, max_val=6)
@@ -2345,6 +2415,12 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
         elif path == "/api/checker/bulk/start":
             items = body.get("items", [])
+            if not isinstance(items, list) or not items:
+                self._send_error(400, "Daftar URL atau domain kosong.")
+                return
+            if len(items) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimal {MAX_BULK_ITEMS} domain per batch.")
+                return
             threads = _safe_int(body.get("threads", 10), 10, min_val=1, max_val=20)
             timeout = _safe_float(body.get("timeout", 6.0), 6.0, min_val=1.0, max_val=30.0)
             res = bulk_redirect_checker.start(items=items, num_threads=threads, timeout=timeout)
@@ -2556,6 +2632,19 @@ def find_available_port(start_port: int = 5080, max_attempts: int = 25) -> int:
     return start_port
 
 
+class ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer that prevents duplicate Windows SO_REUSEADDR port bindings."""
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            try:
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            except OSError:
+                pass
+        super().server_bind()
+
+
 def run_server(port: int = 5080, open_browser: bool = True):
     """Starts local FlareSuite HTTP server on 127.0.0.1:port."""
     init_session_from_config()
@@ -2570,7 +2659,7 @@ def run_server(port: int = 5080, open_browser: bool = True):
     for candidate in range(port, port + 20):
         try:
             server_address = ("127.0.0.1", candidate)
-            httpd = ThreadingHTTPServer(server_address, FlareSuiteWebHandler)
+            httpd = ExclusiveThreadingHTTPServer(server_address, FlareSuiteWebHandler)
             actual_port = candidate
             break
         except OSError:

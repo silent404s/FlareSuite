@@ -1,11 +1,56 @@
 {
-  "version": "2.2.2",
+  "version": "2.2.7",
   "app_name": "FlareSuite",
-  "release_name": "All Incoming Requests Default for Cloudflare 301 Redirects",
-  "build_date": "01/12/2026",
+  "release_name": "Security Hardening, Strict CSP & Full Audit Remediation",
+  "build_date": "10/12/2026",
   "repo": "silent404s/FlareSuite",
   "branch": "main",
   "changelog": [
+    {
+      "version": "2.2.7",
+      "date": "10/12/2026",
+      "title": "Audit Keamanan Menyeluruh, Strict CSP & Stabilitas Server",
+      "changes": [
+        "Mencegah double-binding port 5080 pada Windows dengan ExclusiveThreadingHTTPServer (SO_EXCLUSIVEADDRUSE & allow_reuse_address = False).",
+        "Menegakkan batas maksimal 1.000 item per batch pada seluruh endpoint bulk (/api/redirect/bulk/start, /api/redirect/delete-bulk, /api/redirect/check-live, /api/indexradar/start, /api/checker/bulk/start).",
+        "Menyamakan penanganan bypass Nawala (DNS poisoning IPv6 ::1 dan HTTP 403/451/502/503 via DoH) pada fitur Lacak Live di tab Redirect.",
+        "Menghapus seluruh inline event handler (onclick/onmouseover) di frontend dan memperketat header Content-Security-Policy menjadi script-src 'self' tanpa 'unsafe-inline'.",
+        "Memperbaiki colspan tabel kosong Domain Radar, membersihkan dead code, mengoptimalkan ekstraksi root domain, serta menambahkan unit test regresi penuh."
+      ]
+    },
+    {
+      "version": "2.2.6",
+      "date": "10/12/2026",
+      "title": "Penghapusan Opsi Preserve Path (Pengalihan 301 Statis Murni)",
+      "changes": [
+        "Menghapus opsi Preserve Path pada modal Single Redirect dan Bulk Redirect serta menonaktifkan penerusan sub-path & query string secara permanen di backend agar seluruh redirect selalu berupa URL statis yang bersih."
+      ]
+    },
+    {
+      "version": "2.2.5",
+      "date": "04/12/2026",
+      "title": "Perbaikan Cek Redirect pada Domain Terblokir Nawala (DNS Poisoning IPv6 ::1)",
+      "changes": [
+        "Memperbaiki error SSRF false-positive ('IP privat/lokal ::1 diblokir') saat mengecek domain yang terblokir ISP/Nawala Indonesia (DNS lokal meracuni AAAA ke ::1) — kini otomatis diverifikasi lewat DoH publik yang aman lalu langsung dihubungi melalui IP publik DoH tanpa menyentuh loopback lokal."
+      ]
+    },
+    {
+      "version": "2.2.4",
+      "date": "03/12/2026",
+      "title": "Perbaikan Deteksi Multiple Redirect pada Domain Terblokir ISP (HTTP 503/403)",
+      "changes": [
+        "Memperbaiki Redirect Checker yang berhenti di hop pertama (HTTP 503/403) ketika hop kedua terkena DNS poisoning ISP/Nawala — kini otomatis memverifikasi lewat IP DoH terisolasi dengan SNI/Host asli sehingga rantai 2x/multiple redirect terbaca akurat."
+      ]
+    },
+    {
+      "version": "2.2.3",
+      "date": "02/12/2026",
+      "title": "Dukungan Otomatis Subdomain pada Antrian Pointer Domain",
+      "changes": [
+        "Memperbaiki error 'Please ensure you are providing the root domain and not any subdomains' saat memasukkan subdomain (cth: portal.domain.com) ke antrian Pointer Domain (Bulk Add Zones maupun Point Domain IP).",
+        "Otomatis mendeteksi zone induk domain, membuat zone root bila belum ada, lalu memasang A-Record subdomain langsung tanpa membuat CNAME www.subdomain."
+      ]
+    },
     {
       "version": "2.2.2",
       "date": "01/12/2026",
