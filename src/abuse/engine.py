@@ -2,12 +2,13 @@
 
 import re
 import time
+import socket
 import ipaddress
 import threading
 import logging
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin, quote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import httpx
@@ -29,6 +30,7 @@ _MULTI_PART_TLDS = frozenset({
     "com.hk", "com.vn", "co.th", "com.ph",
 })
 _EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
+_HOSTNAME_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
 # Official Cloudflare IPv4 Anycast ranges (https://www.cloudflare.com/ips-v4) — 0ms offline detection
 _CLOUDFLARE_IPV4_NETS = tuple(
@@ -57,7 +59,7 @@ _IP_RDAP_CACHE_MAX = 2000
 
 
 def clean_target_domain(raw: str) -> str:
-    """Extracts a clean lowercase hostname from URL or domain input."""
+    """Extracts and strictly validates a clean lowercase RFC 1123 hostname from URL or domain input."""
     s = (raw or "").strip().lower()
     if not s:
         return ""
@@ -69,6 +71,8 @@ def clean_target_domain(raw: str) -> str:
     s = s.strip(".")
     if s.startswith("www.") and len(s) > 4:
         s = s[4:]
+    if not _HOSTNAME_RE.match(s):
+        return ""
     return s
 
 
@@ -98,18 +102,51 @@ def _format_rdap_date_ddmmyyyy(iso_str: str) -> str:
         return ""
 
 
+def _safe_https_get(
+    client: httpx.Client,
+    url: str,
+    headers: Dict[str, str],
+    max_hops: int = 3,
+) -> Optional[httpx.Response]:
+    """Performs an HTTPS GET with manual SSRF-safe redirect following (HTTPS only, public IPs only)."""
+    curr = url
+    for _ in range(max_hops + 1):
+        parsed = urlparse(curr)
+        host = (parsed.hostname or "").strip().lower()
+        if parsed.scheme != "https" or not host:
+            return None
+        try:
+            infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+            if any(not is_safe_public_ip(info[4][0]) for info in infos):
+                return None
+        except Exception:
+            return None
+
+        r = client.get(curr, headers=headers, follow_redirects=False)
+        loc = r.headers.get("location") if hasattr(r, "headers") else None
+        if r.status_code in (301, 302, 303, 307, 308) and loc:
+            curr = urljoin(curr, loc)
+            continue
+        return r
+    return None
+
+
 def _doh_query(client: httpx.Client, name: str, qtype: str) -> List[str]:
     """Queries DNS-over-HTTPS (Cloudflare 1.1.1.1 -> Google 8.8.8.8 fallback)."""
+    safe_name = quote(str(name or "").strip().lower(), safe="")
+    safe_type = quote(str(qtype or "A").strip().upper(), safe="")
+    if not safe_name:
+        return []
     endpoints = [
-        f"https://1.1.1.1/dns-query?name={name}&type={qtype}",
-        f"https://dns.google/resolve?name={name}&type={qtype}",
+        f"https://1.1.1.1/dns-query?name={safe_name}&type={safe_type}",
+        f"https://dns.google/resolve?name={safe_name}&type={safe_type}",
     ]
     type_code_map = {"A": 1, "NS": 2, "CNAME": 5, "AAAA": 28}
     expected_code = type_code_map.get(qtype.upper(), 1)
 
     for url in endpoints:
         try:
-            r = client.get(url, headers={"Accept": "application/dns-json", "User-Agent": _USER_AGENT})
+            r = client.get(url, headers={"Accept": "application/dns-json", "User-Agent": _USER_AGENT}, follow_redirects=False)
             if r.status_code == 200:
                 data = r.json()
                 answers = data.get("Answer") or []
@@ -237,13 +274,14 @@ def _lookup_ip_rdap(client: httpx.Client, ip: str) -> Dict[str, Any]:
             return dict(cached)
 
     res = dict(empty)
+    succeeded = False
     try:
-        r = client.get(
-            f"https://rdap.org/ip/{ip}",
+        r = _safe_https_get(
+            client,
+            f"https://rdap.org/ip/{quote(ip, safe=':')}",
             headers={"Accept": "application/rdap+json, application/json", "User-Agent": _USER_AGENT},
-            follow_redirects=True,
         )
-        if r.status_code == 200:
+        if r is not None and r.status_code == 200:
             data = r.json()
             netname = str(data.get("name") or "").strip()
             country = str(data.get("country") or "").strip().upper()
@@ -290,13 +328,15 @@ def _lookup_ip_rdap(client: httpx.Client, ip: str) -> Dict[str, Any]:
             else:
                 res["provider_name"] = org_name or netname or "Tidak Diketahui"
                 res["channel"] = "email" if res["abuse_email"] else ""
+            succeeded = bool(res["provider_name"] and res["provider_name"] != "Tidak Diketahui")
     except Exception as exc:
         logger.debug("RDAP IP lookup failed for %s: %s", ip, exc)
 
-    with _IP_RDAP_LOCK:
-        if len(_IP_RDAP_CACHE) >= _IP_RDAP_CACHE_MAX:
-            _IP_RDAP_CACHE.clear()
-        _IP_RDAP_CACHE[ip] = dict(res)
+    if succeeded:
+        with _IP_RDAP_LOCK:
+            if len(_IP_RDAP_CACHE) >= _IP_RDAP_CACHE_MAX:
+                _IP_RDAP_CACHE.clear()
+            _IP_RDAP_CACHE[ip] = dict(res)
     return res
 
 
@@ -359,7 +399,7 @@ def lookup_domain_abuse(raw_input: str, timeout: float = 8.0) -> Dict[str, Any]:
         "elapsed_ms": 0,
     }
 
-    with httpx.Client(timeout=timeout, verify=True, follow_redirects=True) as client:
+    with httpx.Client(timeout=timeout, verify=True, follow_redirects=False) as client:
         # 1. DNS via DoH (NS on root domain, A on exact host with root fallback)
         ns_list = _doh_query(client, root_domain, "NS")
         ip_list = _doh_query(client, host, "A")
@@ -367,14 +407,15 @@ def lookup_domain_abuse(raw_input: str, timeout: float = 8.0) -> Dict[str, Any]:
             ip_list = _doh_query(client, root_domain, "A")
         safe_ips = [ip for ip in ip_list if is_safe_public_ip(ip)]
 
-        # 2. Registrar via RDAP Domain
+        # 2. Registrar via RDAP Domain (SSRF-protected manual HTTPS redirect following)
         rdap_ns: List[str] = []
         try:
-            r = client.get(
-                f"https://rdap.org/domain/{root_domain}",
+            r = _safe_https_get(
+                client,
+                f"https://rdap.org/domain/{quote(root_domain, safe='')}",
                 headers={"Accept": "application/rdap+json, application/json", "User-Agent": _USER_AGENT},
             )
-            if r.status_code == 200:
+            if r is not None and r.status_code == 200:
                 rdata = r.json()
                 ent = _walk_rdap_entities(rdata.get("entities"))
                 reg_name = ent["registrar_name"] or ""
@@ -482,6 +523,8 @@ class AbuseRadarSupervisor:
         self._lock = threading.Lock()
         self._cancel_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._run_seq: int = 0
+        self._slots: List[Optional[Dict[str, Any]]] = []
         self._state: Dict[str, Any] = self._empty_state()
 
     @staticmethod
@@ -494,7 +537,6 @@ class AbuseRadarSupervisor:
             "with_form_count": 0,
             "with_email_count": 0,
             "direct_hosting_count": 0,
-            "results": [],
         }
 
     def start(self, domains: List[str], num_threads: int = 8, timeout: float = 8.0) -> Dict[str, Any]:
@@ -512,7 +554,10 @@ class AbuseRadarSupervisor:
         with self._lock:
             if self._state["status"] == "running":
                 return {"success": False, "error": "Proses Abuse Radar sedang berjalan."}
+            self._run_seq += 1
+            my_seq = self._run_seq
             self._cancel_event.clear()
+            self._slots = [None] * len(clean_list)
             self._state = self._empty_state()
             self._state["status"] = "running"
             self._state["total"] = len(clean_list)
@@ -520,8 +565,7 @@ class AbuseRadarSupervisor:
         workers = max(1, min(int(num_threads or 8), 15))
         t_val = max(3.0, min(float(timeout or 8.0), 20.0))
 
-        def _worker():
-            ordered_results: Dict[int, Dict[str, Any]] = {}
+        def _worker(run_seq: int):
             try:
                 with ThreadPoolExecutor(max_workers=workers) as ex:
                     fut_map = {
@@ -548,8 +592,10 @@ class AbuseRadarSupervisor:
                                 "has_any_email": False,
                                 "elapsed_ms": 0,
                             }
-                        ordered_results[idx] = res
                         with self._lock:
+                            if run_seq != self._run_seq:
+                                return
+                            self._slots[idx] = res
                             self._state["completed"] += 1
                             if res.get("uses_cloudflare"):
                                 self._state["cloudflare_count"] += 1
@@ -560,15 +606,15 @@ class AbuseRadarSupervisor:
                             h = res.get("hosting") or {}
                             if h.get("ip") and not h.get("is_cloudflare_proxy"):
                                 self._state["direct_hosting_count"] += 1
-                            self._state["results"] = [ordered_results[i] for i in sorted(ordered_results.keys())]
             finally:
                 with self._lock:
-                    if self._cancel_event.is_set():
-                        self._state["status"] = "cancelled"
-                    else:
-                        self._state["status"] = "completed"
+                    if run_seq == self._run_seq:
+                        if self._cancel_event.is_set():
+                            self._state["status"] = "cancelled"
+                        else:
+                            self._state["status"] = "completed"
 
-        self._thread = threading.Thread(target=_worker, daemon=True)
+        self._thread = threading.Thread(target=_worker, args=(my_seq,), daemon=True)
         self._thread.start()
         return {"success": True, "total": len(clean_list)}
 
@@ -581,6 +627,8 @@ class AbuseRadarSupervisor:
     def reset(self) -> Dict[str, Any]:
         self._cancel_event.set()
         with self._lock:
+            self._run_seq += 1
+            self._slots = []
             self._state = self._empty_state()
         return {"success": True}
 
@@ -594,7 +642,7 @@ class AbuseRadarSupervisor:
                 "with_form_count": self._state["with_form_count"],
                 "with_email_count": self._state["with_email_count"],
                 "direct_hosting_count": self._state["direct_hosting_count"],
-                "results": list(self._state["results"]),
+                "results": [r for r in self._slots if r is not None],
             }
 
 

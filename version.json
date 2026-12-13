@@ -1,11 +1,22 @@
 {
-  "version": "2.2.7",
+  "version": "2.3.0",
   "app_name": "FlareSuite",
-  "release_name": "Security Hardening, Strict CSP & Full Audit Remediation",
-  "build_date": "10/12/2026",
+  "release_name": "Abuse Radar, Collapsible Icon-Rail Sidebar & Unified Workspace",
+  "build_date": "14/12/2026",
   "repo": "silent404s/FlareSuite",
   "branch": "main",
   "changelog": [
+    {
+      "version": "2.3.0",
+      "date": "14/12/2026",
+      "title": "Modul Abuse Radar, Collapsible Sidebar Kiri & Standarisasi Layout",
+      "changes": [
+        "Menambahkan modul baru Abuse Radar untuk mendeteksi 3 lapis pelaporan domain phishing sekaligus: Registrar (RDAP + IANA ID), Penyedia NS (DoH + fallback RDAP IP untuk custom NS), dan Penyedia Hosting/Server (RDAP IP + deteksi 0ms range IPv4 Cloudflare) lengkap dengan Link Form Abuse resmi, Email Abuse, Export CSV, dan Generator Template Laporan + Verifikasi Kepemilikan Brand.",
+        "Merombak navigasi menjadi Collapsible Icon-Rail Sidebar di sisi kiri (dapat dipersempit menjadi rail ikon 64px atau slide-out drawer di layar sempit) dengan Slim Top Bar dan judul halaman dinamis.",
+        "Menyeragamkan tata letak 4 menu tool (Redirect Checker, Pointer Domain, Domain Radar, Abuse Radar) memakai grid split responsif (.workspace-split), hirarki tombol aksi seragam (.workspace-actions), serta tabel output full-height.",
+        "Hardening keamanan & performa Abuse Radar: validasi hostname RFC 1123, URL encoding query DoH/RDAP, proteksi SSRF pada HTTP redirect RDAP (_safe_https_get), pencegahan negative-cache poisoning, guard race-condition _run_seq pada reset(), serta optimasi slot O(1)."
+      ]
+    },
     {
       "version": "2.2.7",
       "date": "10/12/2026",

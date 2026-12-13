@@ -4,7 +4,7 @@
 > Menggabungkan **FlareRedirect**, **FlarePilot**, dan **IndexRadar** ke dalam satu dashboard browser berkecepatan tinggi, aman, dan mudah digunakan.
 
 [![Platform](https://img.shields.io/badge/Platform-Localhost%20Web-blue.svg)](#)
-[![Version](https://img.shields.io/badge/Version-v2.2.7%20Web-orange.svg)](#)
+[![Version](https://img.shields.io/badge/Version-v2.3.0%20Web-orange.svg)](#)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.14-green.svg)](#)
 [![Browser](https://img.shields.io/badge/Browser-Chrome%20%7C%20Edge%20%7C%20Firefox-success.svg)](#)
 
@@ -26,7 +26,7 @@ Tidak perlu menginstall aplikasi GUI (.exe desktop) di PC Anda. Sistem berjalan 
 
 ---
 
-## ✨ 5 Modul Utama Terpadu
+## ✨ 6 Modul Utama Terpadu (Collapsible Icon-Rail Sidebar)
 
 ### 1. ⚡ FlareRedirect (301 Permanent Redirects Cloudflare)
 * **Bulk & Single Redirect:** Pasang pengalihan 301 statis ke puluhan atau ratusan domain Cloudflare secara instan (dukungan *All Incoming Requests*, Apex, dan Subdomain).
@@ -59,6 +59,10 @@ Tidak perlu menginstall aplikasi GUI (.exe desktop) di PC Anda. Sistem berjalan 
 * **Filter & Salin Cepat:** Salin hanya domain yang **INDEX** atau hanya domain yang **NO INDEX** dengan 1 tombol.
 * **Export CSV:** Unduh laporan hasil pengecekan dalam format CSV berstandar UTF-8 BOM.
 
+### 6. 🛡️ Abuse Radar (Deteksi Abuse Registrar, Penyedia NS & Hosting)
+* **Deteksi 3 Lapis Otomatis (RDAP + DoH):** Memetakan **Registrar** (IANA ID, tanggal daftar, Form & Email Abuse), **Penyedia NS** (Cloudflare, GoDaddy, Namecheap, AWS, DigitalOcean, Hostinger, dll. + fallback RDAP IP untuk custom NS), dan **Penyedia Hosting / Server Origin** (RDAP IP + deteksi 0ms range IPv4 Cloudflare).
+* **Template Laporan Siap Kirim:** Generator teks laporan abuse profesional lengkap dengan bagian verifikasi kepemilikan brand & penjelasan WHOIS Privacy, plus shortcut ke Google Safe Browsing, Microsoft SmartScreen, dan Netcraft.
+
 ---
 
 ## 🔑 Pengaturan Akun: Pilihan 2 (Custom API Token)
@@ -86,7 +90,7 @@ FlareSuite/
 ├── requirements.txt           # Pustaka Python runtime
 ├── run.bat                    # Skrip 1-klik runner utama
 ├── start_web.bat              # Skrip shortcut runner
-├── version.json               # Versi sistem & changelog (v2.2.7)
+├── version.json               # Versi sistem & changelog (v2.3.0)
 ├── data/
 │   ├── domains_cache.json     # Cache domain Cloudflare lokal (private)
 │   ├── portfolio.db           # Database SQLite Domain Portfolio (private)

@@ -34,9 +34,10 @@ def test_directory_matches_registrar_ns_and_hosting():
 
 def test_lookup_domain_abuse_extracts_registrar_ns_and_hosting(monkeypatch):
     class DummyResp:
-        def __init__(self, status_code, payload):
+        def __init__(self, status_code, payload, headers=None):
             self.status_code = status_code
             self._payload = payload
+            self.headers = headers or {}
 
         def json(self):
             return self._payload
@@ -93,6 +94,7 @@ def test_lookup_domain_abuse_extracts_registrar_ns_and_hosting(monkeypatch):
 
     abuse_engine._IP_RDAP_CACHE.clear()
     monkeypatch.setattr(abuse_engine.httpx, "Client", DummyClient)
+    monkeypatch.setattr(abuse_engine.socket, "getaddrinfo", lambda *a, **kw: [(2, 1, 6, "", ("93.184.216.34", 0))])
 
     res = abuse_engine.lookup_domain_abuse("https://login.phish-brand.com/promo")
     assert res["domain"] == "login.phish-brand.com"
@@ -142,3 +144,60 @@ def test_abuse_api_bulk_limit_and_status_contract():
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_clean_target_domain_rejects_query_and_path_injection():
+    assert abuse_engine.clean_target_domain("evil.com&type=TXT") == ""
+    assert abuse_engine.clean_target_domain("evil.com%2f..%2fip") == ""
+    assert abuse_engine.clean_target_domain("https://www.Phish-Brand.com/login") == "phish-brand.com"
+
+
+def test_safe_https_get_blocks_ssrf_redirect_to_loopback(monkeypatch):
+    class DummyResp:
+        def __init__(self, status_code, headers=None):
+            self.status_code = status_code
+            self.headers = headers or {}
+
+    class DummyClient:
+        def get(self, url, **kw):
+            if "rdap.org" in url:
+                return DummyResp(302, {"location": "https://127.0.0.1:5080/api/accounts"})
+            raise AssertionError("Should never follow redirect to loopback IP!")
+
+    def fake_getaddrinfo(host, *a, **kw):
+        if host == "127.0.0.1":
+            return [(2, 1, 6, "", ("127.0.0.1", 0))]
+        return [(2, 1, 6, "", ("93.184.216.34", 0))]
+
+    monkeypatch.setattr(abuse_engine.socket, "getaddrinfo", fake_getaddrinfo)
+    resp = abuse_engine._safe_https_get(DummyClient(), "https://rdap.org/domain/example.com", {})
+    assert resp is None
+
+
+def test_ip_rdap_does_not_poison_cache_on_transient_error(monkeypatch):
+    class DummyResp:
+        status_code = 429
+        headers = {}
+
+    class DummyClient:
+        def get(self, url, **kw):
+            return DummyResp()
+
+    abuse_engine._IP_RDAP_CACHE.clear()
+    monkeypatch.setattr(abuse_engine.socket, "getaddrinfo", lambda *a, **kw: [(2, 1, 6, "", ("93.184.216.34", 0))])
+    res = abuse_engine._lookup_ip_rdap(DummyClient(), "159.65.10.99")
+    assert res["provider_name"] == ""
+    assert "159.65.10.99" not in abuse_engine._IP_RDAP_CACHE
+
+
+def test_supervisor_reset_prevents_stale_worker_overwrite():
+    sup = abuse_engine.AbuseRadarSupervisor()
+    with sup._lock:
+        sup._run_seq = 5
+        sup._slots = [{"domain": "old.com"}]
+        sup._state["status"] = "running"
+    sup.reset()
+    st = sup.get_status()
+    assert sup._run_seq == 6
+    assert st["status"] == "idle"
+    assert st["results"] == []

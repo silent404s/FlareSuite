@@ -395,7 +395,7 @@ DNS_PROVIDER_DIRECTORY: List[Dict[str, Any]] = [
     },
     {
         "name": "Netlify DNS",
-        "patterns": [".netlify.com", ".nsone.net"],
+        "patterns": [".netlify.com"],
         "form_url": "https://www.netlify.com/support/",
         "email": "fraud@netlify.com",
         "channel": "both",
