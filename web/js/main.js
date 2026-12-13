@@ -332,11 +332,53 @@ tabButtons.forEach(btn => {
   });
 });
 
+const TAB_TITLES = {
+  redirect: 'Redirect',
+  checker: 'Redirect Checker',
+  portfolio: 'Expired Domain',
+  pilot: 'Pointer Domain',
+  indexradar: 'Domain Radar',
+  abuse: 'Abuse Radar',
+  settings: 'Pengaturan',
+  changelog: 'Log Update',
+};
+
+function initSidebarShell() {
+  try {
+    if (localStorage.getItem('flaresuite_sidebar_collapsed') === '1') {
+      document.body.classList.add('sidebar-collapsed');
+    }
+  } catch (e) {}
+
+  document.getElementById('btnToggleSidebar')?.addEventListener('click', () => {
+    if (window.innerWidth <= 960) {
+      document.body.classList.remove('sidebar-mobile-open');
+      return;
+    }
+    const isCollapsed = document.body.classList.toggle('sidebar-collapsed');
+    try {
+      localStorage.setItem('flaresuite_sidebar_collapsed', isCollapsed ? '1' : '0');
+    } catch (e) {}
+  });
+
+  document.getElementById('btnMobileSidebar')?.addEventListener('click', () => {
+    document.body.classList.toggle('sidebar-mobile-open');
+  });
+
+  document.getElementById('sidebarBackdrop')?.addEventListener('click', () => {
+    document.body.classList.remove('sidebar-mobile-open');
+  });
+}
+
 function switchTab(tabName) {
   state.currentTab = tabName;
   try {
     localStorage.setItem('flaresuite_active_tab', tabName);
   } catch (e) {}
+
+  document.body.classList.remove('sidebar-mobile-open');
+  const titleEl = document.getElementById('activePageTitle');
+  if (titleEl) titleEl.textContent = TAB_TITLES[tabName] || 'FlareSuite';
 
   tabButtons.forEach(b => {
     b.classList.toggle('active', b.getAttribute('data-tab') === tabName);
@@ -367,6 +409,7 @@ function switchTab(tabName) {
 // CORE INITIALIZATION
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
+  initSidebarShell();
   initAppHeader();
   loadCachedDomains();
   loadAccountsAndSettings();
