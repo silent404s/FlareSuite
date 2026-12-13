@@ -1,123 +1,110 @@
-# 🔥 FlareSuite — Unified Cloudflare & SEO Automation Suite
+# FlareSuite — Unified Cloudflare & SEO Automation Suite
 
-> **Sistem Web Localhost Terpadu (Tanpa Instalasi Software Berat di PC)**  
-> Menggabungkan **FlareRedirect**, **FlarePilot**, dan **IndexRadar** ke dalam satu dashboard browser berkecepatan tinggi, aman, dan mudah digunakan.
+> **Dashboard Web Localhost Terpadu untuk Manajemen Domain, Cloudflare, SEO & Anti-Phishing**  
+> Berjalan 100% lokal di browser dengan antarmuka **Collapsible Icon-Rail Sidebar** yang cepat, ringan, dan aman.
 
 [![Platform](https://img.shields.io/badge/Platform-Localhost%20Web-blue.svg)](#)
-[![Version](https://img.shields.io/badge/Version-v2.3.0%20Web-orange.svg)](#)
-[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.14-green.svg)](#)
+[![Version](https://img.shields.io/badge/Version-v2.3.0-b91c1c.svg)](#)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-green.svg)](#)
 [![Browser](https://img.shields.io/badge/Browser-Chrome%20%7C%20Edge%20%7C%20Firefox-success.svg)](#)
 
 ---
 
-## 🚀 Cara Menjalankan (1-Klik)
+## Instalasi & Cara Menjalankan
 
-Tidak perlu menginstall aplikasi GUI (.exe desktop) di PC Anda. Sistem berjalan **100% di browser**:
+### 1. Clone & Install Dependensi (Pertama Kali)
+```bash
+git clone https://github.com/silent404s/FlareSuite.git
+cd FlareSuite
+python -m pip install -r requirements.txt
+```
 
-1. **Jalankan Skrip:**
-   - Cukup klik dua kali file **`run.bat`** atau **`start_web.bat`**.
-2. **Dashboard Otomatis Terbuka:**
-   - Browser default Anda (Chrome/Edge/Firefox) akan langsung membuka alamat:
-     ```text
-     http://localhost:5080
-     ```
-   - *Catatan: Port default FlareSuite adalah 5080 (sehingga FlareRedirect asli tetap di port 5050 tanpa bentrok).*
-3. **Selesai!** Dashboard siap digunakan.
-
----
-
-## ✨ 6 Modul Utama Terpadu (Collapsible Icon-Rail Sidebar)
-
-### 1. ⚡ FlareRedirect (301 Permanent Redirects Cloudflare)
-* **Bulk & Single Redirect:** Pasang pengalihan 301 statis ke puluhan atau ratusan domain Cloudflare secara instan (dukungan *All Incoming Requests*, Apex, dan Subdomain).
-* **Direct Live Checker (Bebas Error 403):** Pengujian status pengalihan langsung ke respons HTTP internet (200 OK, 301, 302), mendeteksi apakah pengalihan normal (1x) atau memiliki rantai redirect berganda (**>1x multiple redirects**).
-* **Pencarian 0ms:** Filter dan cari nama domain via memori browser tanpa jeda loading.
-
-### 2. 🔍 Redirect Checker (Pemeriksa Redirect Mandiri Bulk & Single)
-* **Pemeriksaan Bebas Akun:** Memeriksa status redirect URL atau domain apa pun di internet tanpa perlu login atau terhubung ke akun Cloudflare.
-* **Single & Bulk Trace:** Tempel 1 URL untuk cek instan, atau tempel ratusan URL/domain sekaligus untuk diperiksa secara paralel dengan multi-threaded engine berkecepatan tinggi.
-* **Lacak Rantai Lompatan (Hop-by-Hop):** Mendeteksi seluruh rantai pengalihan dari awal hingga akhir, waktu respon (ms), dan deteksi loop redirect.
-* **Kategori & Filter Cepat:** Mengelompokkan hasil ke dalam **Normal Redirect (1x)**, **⚠️ Multiple Redirect (>1x)**, **Direct (200 OK)**, dan **Error/Loop**.
-* **Export & Salin:** Salin daftar URL tujuan akhir, salin domain bermasalah (>1x), serta unduh laporan CSV lengkap.
-
-### 3. 🌐 Domain Portfolio (Multi-Registrar Inventory & Expiry Tracker)
-* **Integrasi Multi-Registrar:** Mendukung GoDaddy, Spaceship, Namecheap, Dynadot, Domainesia, NameBright, Gname (via Excel/CSV), serta input manual.
-* **Pemantauan Masa Aktif:** Statistik otomatis domain expired, akan expired dalam 7/30 hari, daftar favorit, dan penandaan *Drop (Won't Renew)*.
-* **Bulk Search & Import/Export:** Pencarian massal domain hilang, impor Excel/CSV (`openpyxl`), serta ekspor CSV aman (anti-formula injection).
-
-### 4. 🚀 FlarePilot (Bulk Domain & DNS Manager)
-* **Point Domain IP:** Pasang atau update A Record (apex `@` dan `www`) ke IP tujuan secara massal. Mendukung format per-domain: `domain.com, 103.1.2.3` atau IP global serentak.
-* **Cloudflare Proxy Toggle:** Aktifkan atau nonaktifkan proxy Cloudflare (Orange Cloud ☁️).
-* **Bulk Add Zones:** Daftarkan banyak domain ke Cloudflare secara otomatis dalam 1 kali proses.
-* **Auto SSL & HTTPS:** Otomatis mengatur enkripsi SSL ke **Flexible** dan mengaktifkan **Always Use HTTPS** di edge Cloudflare.
-* **Ekstrak & Salin Nameservers:** Menampilkan chip nameserver Cloudflare (klik langsung copy) untuk setiap domain.
-* **Bulk Subdomain, Ganti IP Massal & Cek IP Akun CF:** Buat A-Record subdomain massal (dengan Quick Prefix Generator), update IPv4 domain/subdomain lintas akun Cloudflare, serta cek IP Publik & IP Origin CF secara paralel.
-
-### 5. 🎯 IndexRadar (Google SERP Index Checker)
-* **Pengecekan Massal `site:domain.com`:** Menguji status pengindeksan domain pada Google Search menggunakan engine headless Chromium anti-detection secara multi-threaded.
-* **Auto-Solve CAPTCHA:** Terhubung langsung dengan 2Captcha untuk menyelesaikan reCAPTCHA Google secara otomatis.
-* **Filter & Salin Cepat:** Salin hanya domain yang **INDEX** atau hanya domain yang **NO INDEX** dengan 1 tombol.
-* **Export CSV:** Unduh laporan hasil pengecekan dalam format CSV berstandar UTF-8 BOM.
-
-### 6. 🛡️ Abuse Radar (Deteksi Abuse Registrar, Penyedia NS & Hosting)
-* **Deteksi 3 Lapis Otomatis (RDAP + DoH):** Memetakan **Registrar** (IANA ID, tanggal daftar, Form & Email Abuse), **Penyedia NS** (Cloudflare, GoDaddy, Namecheap, AWS, DigitalOcean, Hostinger, dll. + fallback RDAP IP untuk custom NS), dan **Penyedia Hosting / Server Origin** (RDAP IP + deteksi 0ms range IPv4 Cloudflare).
-* **Template Laporan Siap Kirim:** Generator teks laporan abuse profesional lengkap dengan bagian verifikasi kepemilikan brand & penjelasan WHOIS Privacy, plus shortcut ke Google Safe Browsing, Microsoft SmartScreen, dan Netcraft.
+### 2. Jalankan Dashboard (1-Klik)
+- Klik dua kali **`run.bat`** (atau **`start_web.bat`**), atau jalankan via terminal:
+  ```bash
+  python main.py
+  ```
+- Browser akan otomatis membuka dashboard lokal di:
+  ```text
+  http://localhost:5080
+  ```
 
 ---
 
-## 🔑 Pengaturan Akun: Pilihan 2 (Custom API Token)
+## Modul Utama (Sidebar Navigasi)
 
-Sistem baru menggunakan **1 Custom API Token per akun** untuk menangani seluruh fitur (DNS, Redirect Rules, Zone Onboarding, dan SSL).
+### Manajemen Domain
+1. **Redirect** *(Cloudflare 301 Permanent Redirects)*
+   - Pasang pengalihan **301 statis** (*All Incoming Requests*, Apex, maupun Subdomain) secara single atau bulk lintas akun Cloudflare.
+   - **Direct Live Check & Bypass Nawala (DoH):** Memeriksa status HTTP asli (`200 OK`, `301`, `Multiple >1x`) meskipun domain terblokir DNS ISP/Nawala.
+   - **Kelola IP & Subdomain Cepat:** Klik **`CEK`** pada baris domain untuk melihat IP origin, ganti IP, atau tambah subdomain langsung dari tabel; klik nama domain di mana saja untuk langsung menyalin ke clipboard.
+2. **Expired Domain** *(Multi-Registrar Portfolio & Expiry Monitor)*
+   - Sinkronisasi per akun untuk GoDaddy, Spaceship, Namecheap, Dynadot, Domainesia, NameBright, serta upload manual CSV/Excel untuk Gname.
+   - Pantau domain expired hari ini, ≤ 7 hari, ≤ 30 hari, ≤ 60 hari, dan yang sudah terlewat (format tanggal `dd/mm/yyyy`), pemetaan alias Nameserver Cloudflare, serta deteksi parkir registrar (`domaincontrol.com`).
+3. **Pointer Domain** *(Bulk DNS, Zone Onboarding & SSL)*
+   - Pointing **A Record apex (`@`)** + **CNAME `www`** (otomatis membersihkan konflik A/AAAA pada `www`), dukungan otomatis subdomain, Bulk Add Zones, Ekstrak Nameserver (klik-copy), dan Auto SSL **Flexible + Always Use HTTPS**.
+   - Dilengkapi utilitas **Bulk Subdomain**, **Ganti IP Massal**, dan **Cek IP & Akun CF**.
 
-### Izin yang Diperlukan pada Custom Token Cloudflare:
-1. `Zone -> DNS -> Edit` *(Pointing IP & kelola DNS FlarePilot)*
-2. `Zone -> Single Redirect -> Edit` *(Aturan 301 Redirect Rules FlareRedirect)*
-3. `Zone -> Zone -> Edit` *(Daftar & tambah domain baru)*
-4. `Zone -> Zone Settings -> Edit` *(Flexible SSL & Always Use HTTPS)*
-5. `Account -> Account Settings -> Read` *(Membaca metadata akun)*
+### Inspeksi & Keamanan
+4. **Redirect Checker** *(Single & Bulk Hop Tracer)*
+   - Lacak rantai redirect hop-by-hop tanpa perlu login akun Cloudflare, dengan bypass Nawala (`::1` & HTTP `403/451/502/503` via DoH), pengelompokan `1x` / `Multiple (>1x)` / `Direct 200` / `Error`, dan ekspor CSV.
+5. **Domain Radar** *(Google SERP `site:` Index Checker)*
+   - Pengecekan massal status indeks Google (`INDEX` / `NO INDEX`) secara multi-threaded menggunakan headless Chromium + integrasi opsional **2Captcha**.
+6. **Abuse Radar** *(Deteksi Abuse Registrar, Penyedia NS & Hosting)*
+   - Identifikasi 3 lapis otomatis untuk domain phishing/tiruan brand: **Registrar** (RDAP + IANA ID), **Penyedia NS** (DoH + fallback RDAP IP untuk custom NS), dan **Penyedia Hosting / Server Origin** (RDAP IP + deteksi 0ms range IPv4 Cloudflare).
+   - Dilengkapi link **Form Abuse resmi**, **Email Abuse** (klik-copy), shortcut **Google Safe Browsing / Microsoft SmartScreen / Netcraft**, **Export CSV**, serta **Generator Template Laporan Abuse** lengkap dengan pernyataan verifikasi kepemilikan brand.
 
-> **Fitur "Tes Izin Token":** Di tab **Akun & Pengaturan**, Anda cukup menempelkan token baru dan klik **"🔍 Tes Izin Token"**. Sistem akan langsung mengecek kelima izin di atas dan memberi tanda centang hijau jika sudah lengkap.
+### Sistem
+7. **Pengaturan** — Kelola banyak akun Cloudflare (Custom API Token), tombol **Tes Izin Token**, serta konfigurasi 2Captcha.
+8. **Log Update** — Pantau versi terbaru dari GitHub, catatan perubahan, riwayat commit, serta tombol **Update & Restart** otomatis tanpa menghapus `config.json` atau data lokal Anda.
 
 ---
 
-## 📁 Struktur Folder FlareSuite
+## Pengaturan Custom API Token Cloudflare
+
+FlareSuite menggunakan **1 Custom API Token per akun** dengan 5 izin berikut:
+
+| No | Scope Izin Cloudflare | Kegunaan |
+|---|---|---|
+| 1 | `Zone -> DNS -> Edit` | Pointing IP, kelola DNS & subdomain |
+| 2 | `Zone -> Single Redirect -> Edit` | Pasang & hapus aturan 301 Redirect |
+| 3 | `Zone -> Zone -> Edit` | Sinkronisasi & tambah domain (Add Zone) |
+| 4 | `Zone -> Zone Settings -> Edit` | Atur SSL Flexible & Always Use HTTPS |
+| 5 | `Account -> Account Settings -> Read` | Membaca metadata akun Cloudflare |
+
+Gunakan tombol **Tes Izin Token** di menu **Pengaturan** untuk memverifikasi kelima izin secara otomatis sebelum menyimpan.
+
+---
+
+## Struktur Folder
 
 ```text
 FlareSuite/
-├── config.json                # Kredensial akun lokal (private, diabaikan git)
+├── config.json                # Kredensial lokal (private, diabaikan git)
 ├── config.json.example        # Template konfigurasi bersih
 ├── main.py                    # Entry point runner lokal
-├── requirements.txt           # Pustaka Python runtime
-├── run.bat                    # Skrip 1-klik runner utama
-├── start_web.bat              # Skrip shortcut runner
-├── version.json               # Versi sistem & changelog (v2.3.0)
-├── data/
-│   ├── domains_cache.json     # Cache domain Cloudflare lokal (private)
-│   ├── portfolio.db           # Database SQLite Domain Portfolio (private)
-│   └── portfolio_cache.json   # Snapshot JSON publik portofolio
+├── requirements.txt           # Daftar dependensi Python
+├── run.bat / start_web.bat    # Shortcut 1-klik Windows
+├── version.json               # Metadata versi & changelog (v2.3.0)
+├── data/                      # Cache lokal & SQLite portfolio (private, diabaikan git)
 ├── src/
-│   ├── cloudflare/            # Mesin API Cloudflare (DNS, Redirects, Zones, SSL, Validator)
-│   ├── indexradar/            # Mesin Crawler Google SERP & 2Captcha
-│   ├── portfolio/             # SQLite DB, Excel/CSV Importer & Adapter Multi-Registrar
+│   ├── abuse/                 # Engine RDAP/DoH & direktori abuse Registrar/NS/Hosting
+│   ├── cloudflare/            # Klien API Cloudflare (DNS, Redirects, Zones, SSL, Validator)
+│   ├── indexradar/            # Crawler Google SERP & 2Captcha
+│   ├── portfolio/             # Database SQLite, Excel/CSV Importer & Adapter Registrar
 │   ├── security/              # Session in-memory, SSRF Guard & Direct HTTP Live Tracer
 │   ├── utils/                 # Error handling & audit logger
-│   ├── config.py              # Konfigurasi sistem dasar
+│   ├── config.py              # Konstanta konfigurasi sistem
 │   └── config_manager.py      # Manajemen konfigurasi & atomic cache
-├── tests/                     # Automated pytest security & regression test suite
 └── web/
-    ├── css/
-    │   └── style.css          # Desain antarmuka Dark DevTools (#8b0000 Crimson)
-    ├── js/
-    │   └── main.js            # Controller dashboard frontend
-    ├── index.html             # Tampilan dashboard browser terpadu
-    └── server.py              # Server HTTP Python lokal multithreaded
+    ├── css/style.css          # Tema gelap Obsidian + Crimson & Collapsible Sidebar
+    ├── js/main.js             # Controller antarmuka dashboard
+    ├── index.html             # Halaman utama dashboard terpadu
+    └── server.py              # Server HTTP Python lokal (Strict CSP & Exclusive Port)
 ```
 
 ---
 
-## 🧪 Menjalankan Automated Tests
-
-```bash
-cd FlareSuite
-python -m pytest -v
-```
+## Keamanan & Privasi Lokal
+- **100% Localhost (`127.0.0.1`):** Seluruh kredensial API Cloudflare, registrar, dan database disimpan lokal di PC Anda (`config.json` & `data/` masuk `.gitignore`).
+- **Keamanan Web:** Dilengkapi **Strict CSP** (`script-src 'self'`), proteksi **CSRF**, **SSRF Guard** (termasuk pada redirect RDAP & DoH), sanitasi formula CSV, serta binding port eksklusif (`ExclusiveThreadingHTTPServer`).
