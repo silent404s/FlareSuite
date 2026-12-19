@@ -420,6 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initPilotEventListeners();
   initIndexRadarEventListeners();
   initAbuseRadarEventListeners();
+  initPortfolioExpiryCheckListeners();
   initSettingsEventListeners();
 
   // Restore saved active tab after page refresh
@@ -7145,4 +7146,220 @@ function openAbuseTemplateModal(domain) {
   }
 
   openModal('modalAbuseTemplate');
+}
+
+// ==========================================
+// PORTFOLIO: CEK EXPIRED LIST DOMAIN (BULK)
+// ==========================================
+let _pfExpCheckResults = [];
+let _pfExpCheckFilter = 'all';
+let _pfExpCheckTimer = null;
+
+function initPortfolioExpiryCheckListeners() {
+  document.getElementById('btnOpenPortfolioExpiryCheck')?.addEventListener('click', () => {
+    openModal('modalPortfolioExpiryCheck');
+    pollPortfolioExpiryCheckStatus();
+  });
+
+  document.getElementById('btnPfExpCheckStart')?.addEventListener('click', startPortfolioExpiryCheck);
+  document.getElementById('btnPfExpCheckCancel')?.addEventListener('click', async () => {
+    try {
+      await fetch('/api/portfolio/expiry-check/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      showToast('Pengecekan expired dibatalkan.', 'info');
+      pollPortfolioExpiryCheckStatus();
+    } catch (e) {}
+  });
+  document.getElementById('btnPfExpCheckReset')?.addEventListener('click', async () => {
+    if (_pfExpCheckTimer) { clearTimeout(_pfExpCheckTimer); _pfExpCheckTimer = null; }
+    try {
+      await fetch('/api/portfolio/expiry-check/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    } catch (e) {}
+    const ta = document.getElementById('pfExpCheckInput');
+    if (ta) ta.value = '';
+    _pfExpCheckResults = [];
+    updatePortfolioExpiryCheckUI({
+      status: 'idle', total: 0, completed: 0,
+      expired_count: 0, exp7_count: 0, exp30_count: 0, exp60_count: 0, safe_count: 0, unknown_count: 0, results: []
+    });
+  });
+
+  document.getElementById('btnPfExpCheckExport')?.addEventListener('click', () => {
+    if (_pfExpCheckResults.length === 0) return;
+    window.location.href = '/api/portfolio/expiry-check/export';
+  });
+
+  document.getElementById('btnPfExpCheckCopy')?.addEventListener('click', () => {
+    const rows = _getFilteredPortfolioExpiryRows();
+    if (rows.length === 0) {
+      showToast('Tidak ada data untuk disalin.', 'info');
+      return;
+    }
+    const lines = rows.map(r => {
+      const exp = r.expiry_date || '-';
+      const dl = (r.days_left === null || r.days_left === undefined) ? 'N/A' : (r.days_left < 0 ? `Lewat ${Math.abs(r.days_left)} hr` : `${r.days_left} hr`);
+      return `${r.domain}\t${exp}\t${dl}\t${r.registrar || '-'}`;
+    });
+    copyTextToClipboard(lines.join('\n')).then(() => {
+      showToast(`${rows.length} baris hasil expired disalin ke clipboard.`, 'success');
+    });
+  });
+
+  document.getElementById('pfExpCheckFilterBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.pf-exp-filter-btn');
+    if (!btn) return;
+    _pfExpCheckFilter = btn.getAttribute('data-filter') || 'all';
+    document.querySelectorAll('.pf-exp-filter-btn').forEach(b => {
+      const act = b.getAttribute('data-filter') === _pfExpCheckFilter;
+      b.classList.toggle('btn-primary', act);
+      b.classList.toggle('btn-ghost', !act);
+    });
+    renderPortfolioExpiryCheckTable();
+  });
+
+  document.getElementById('pfExpCheckSearch')?.addEventListener('input', () => {
+    renderPortfolioExpiryCheckTable();
+  });
+}
+
+async function startPortfolioExpiryCheck() {
+  const ta = document.getElementById('pfExpCheckInput');
+  const domains = (ta?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (domains.length === 0) {
+    showToast('Masukkan minimal 1 domain terlebih dahulu.', 'error');
+    return;
+  }
+  const forceLive = Boolean(document.getElementById('pfExpCheckForceLive')?.checked);
+  try {
+    const res = await fetch('/api/portfolio/expiry-check/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domains, force_live: forceLive, threads: 4, timeout: 8 }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal memulai cek expired.');
+    showToast(`Memeriksa expired ${data.total} domain...`, 'info');
+    pollPortfolioExpiryCheckStatus();
+  } catch (err) {
+    showToast(err.message || 'Gagal memulai cek expired.', 'error');
+  }
+}
+
+async function pollPortfolioExpiryCheckStatus() {
+  if (_pfExpCheckTimer) { clearTimeout(_pfExpCheckTimer); _pfExpCheckTimer = null; }
+  try {
+    const res = await fetch('/api/portfolio/expiry-check/status');
+    if (!res.ok) return;
+    const data = await res.json();
+    _pfExpCheckResults = data.results || [];
+    updatePortfolioExpiryCheckUI(data);
+    if (data.status === 'running') {
+      _pfExpCheckTimer = setTimeout(pollPortfolioExpiryCheckStatus, 800);
+    }
+  } catch (e) {}
+}
+
+function updatePortfolioExpiryCheckUI(data) {
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+  setTxt('pfExpCntAll', data.completed || 0);
+  setTxt('pfExpCntExpired', data.expired_count || 0);
+  setTxt('pfExpCnt7', data.exp7_count || 0);
+  setTxt('pfExpCnt30', data.exp30_count || 0);
+  setTxt('pfExpCnt60', data.exp60_count || 0);
+  setTxt('pfExpCntSafe', data.safe_count || 0);
+  setTxt('pfExpCntUnknown', data.unknown_count || 0);
+
+  const isRunning = data.status === 'running';
+  const hasRows = (data.results || []).length > 0;
+  const btnStart = document.getElementById('btnPfExpCheckStart');
+  const btnCancel = document.getElementById('btnPfExpCheckCancel');
+  const btnCopy = document.getElementById('btnPfExpCheckCopy');
+  const btnExport = document.getElementById('btnPfExpCheckExport');
+  if (btnStart) btnStart.disabled = isRunning;
+  if (btnCancel) btnCancel.disabled = !isRunning;
+  if (btnCopy) btnCopy.disabled = !hasRows;
+  if (btnExport) btnExport.disabled = !hasRows;
+
+  const box = document.getElementById('pfExpCheckProgressBox');
+  const bar = document.getElementById('pfExpCheckProgressBar');
+  const cnt = document.getElementById('pfExpCheckProgressCount');
+  const lbl = document.getElementById('pfExpCheckProgressLabel');
+  if (box) {
+    if (data.total > 0) {
+      box.style.display = 'block';
+      const pct = Math.min(100, Math.round(((data.completed || 0) / data.total) * 100));
+      if (bar) bar.style.width = `${pct}%`;
+      if (cnt) cnt.textContent = `${data.completed || 0} / ${data.total} (${pct}%)`;
+      if (lbl) lbl.textContent = isRunning ? 'Memeriksa DB Portfolio & RDAP Live...' : (data.status === 'completed' ? 'Pengecekan expired selesai.' : 'Pengecekan dihentikan.');
+    } else {
+      box.style.display = 'none';
+    }
+  }
+
+  renderPortfolioExpiryCheckTable();
+}
+
+function _getFilteredPortfolioExpiryRows() {
+  const q = (document.getElementById('pfExpCheckSearch')?.value || '').trim().toLowerCase();
+  return _pfExpCheckResults.filter(r => {
+    const b = r.bucket || 'unknown';
+    if (_pfExpCheckFilter === 'expired' && b !== 'expired') return false;
+    if (_pfExpCheckFilter === 'exp7' && b !== 'today' && b !== 'exp7') return false;
+    if (_pfExpCheckFilter === 'exp30' && b !== 'exp30') return false;
+    if (_pfExpCheckFilter === 'exp60' && b !== 'exp60') return false;
+    if (_pfExpCheckFilter === 'safe' && b !== 'safe') return false;
+    if (_pfExpCheckFilter === 'unknown' && b !== 'unknown') return false;
+    if (q) {
+      const hay = [r.domain, r.registrar, r.account_label, r.expiry_date, ...(r.nameservers || []), r.ns_label].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderPortfolioExpiryCheckTable() {
+  const tbody = document.getElementById('pfExpCheckTableBody');
+  if (!tbody) return;
+  const rows = _getFilteredPortfolioExpiryRows();
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 32px;">${_pfExpCheckResults.length === 0 ? 'Tempel daftar domain di atas lalu klik <strong>Mulai Cek Expired</strong>.' : 'Tidak ada domain yang cocok dengan filter.'}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, idx) => {
+    const dl = r.days_left;
+    let daysBadge = `<span class="badge badge-neutral">${escapeHtml(r.detail || 'N/A')}</span>`;
+    if (dl !== null && dl !== undefined) {
+      if (dl < 0) daysBadge = `<span class="badge badge-danger">Lewat ${Math.abs(dl)} hari</span>`;
+      else if (dl === 0) daysBadge = `<span class="badge badge-danger">Hari Ini</span>`;
+      else if (dl <= 7) daysBadge = `<span class="badge badge-danger">${dl} hari lagi</span>`;
+      else if (dl <= 30) daysBadge = `<span class="badge badge-warning">${dl} hari lagi</span>`;
+      else if (dl <= 60) daysBadge = `<span class="badge badge-neutral" style="color:#fbbf24;">${dl} hari lagi</span>`;
+      else daysBadge = `<span class="badge badge-success">${dl} hari lagi</span>`;
+    }
+
+    const regText = r.account_label ? `${r.registrar || '-'} • ${r.account_label}` : (r.registrar || '-');
+    const nsText = r.ns_label || ((r.nameservers && r.nameservers.length) ? r.nameservers[0] : '-');
+    const srcBadge = r.source === 'portfolio'
+      ? '<span class="badge badge-success" style="font-size: 10px;">Portfolio</span>'
+      : (r.source === 'rdap' ? '<span class="badge badge-neutral" style="font-size: 10px;">RDAP Live</span>'
+        : (r.source === 'whois' ? '<span class="badge badge-neutral" style="font-size: 10px; color:#7dd3fc;">WHOIS Live</span>'
+          : '<span class="badge badge-danger" style="font-size: 10px;">Error</span>'));
+
+    return `
+      <tr>
+        <td style="text-align: center; color: var(--text-muted); font-size: 12px;">${idx + 1}</td>
+        <td><span class="domain-text domain-copyable" data-copy-domain="${escapeHtml(r.domain)}" title="Klik untuk copy ${escapeHtml(r.domain)}">${escapeHtml(r.domain)}</span></td>
+        <td style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(regText)}</td>
+        <td style="font-family: var(--font-mono); font-size: 12px; color: #fff; white-space: nowrap;">${escapeHtml(r.expiry_date || '-')}</td>
+        <td style="white-space: nowrap;">${daysBadge}</td>
+        <td style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); white-space: nowrap;">${escapeHtml(r.registered_date || '-')}</td>
+        <td style="font-size: 11.5px; color: var(--text-secondary);">
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            ${srcBadge}
+            <span style="font-family: var(--font-mono);">${escapeHtml(nsText)}</span>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }

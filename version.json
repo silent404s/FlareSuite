@@ -1,11 +1,20 @@
 {
-  "version": "2.3.0",
+  "version": "2.3.1",
   "app_name": "FlareSuite",
-  "release_name": "Abuse Radar, Collapsible Icon-Rail Sidebar & Unified Workspace",
-  "build_date": "14/12/2026",
+  "release_name": "Bulk Expired Domain List Checker (Portfolio + RDAP Live)",
+  "build_date": "15/12/2026",
   "repo": "silent404s/FlareSuite",
   "branch": "main",
   "changelog": [
+    {
+      "version": "2.3.1",
+      "date": "15/12/2026",
+      "title": "Fitur Cek Expired List Domain di Menu Expired Domain",
+      "changes": [
+        "Menambahkan tombol 'Cek Expired List' di menu Expired Domain untuk mengecek tanggal expired dari daftar domain kustom (tempel 1 per baris, hingga 1.000 domain per batch).",
+        "Otomatis mencocokkan database Portfolio lokal dalam 0ms dan otomatis fallback ke RDAP Live (SSRF-safe) untuk domain eksternal, lengkap dengan opsi 'Paksa cek RDAP Live semua', pengurutan expired terdekat, filter rentang hari, Copy Hasil, dan Export CSV."
+      ]
+    },
     {
       "version": "2.3.0",
       "date": "14/12/2026",

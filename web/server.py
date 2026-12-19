@@ -83,6 +83,7 @@ from src.security.redirect_checker import trace_redirect, bulk_redirect_checker
 from src.portfolio import db as portfolio_db
 from src.portfolio.sync_service import sync_service
 from src.portfolio.excel_importer import import_excel_or_csv_file
+from src.portfolio.expiry_checker import expiry_check_supervisor
 from src.abuse import abuse_radar_supervisor, BROWSER_REPORT_LINKS
 
 # Background tasks registry
@@ -1020,6 +1021,39 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
 
         elif path == "/api/portfolio/sync/status":
             self._send_json(200, sync_service.get_status())
+
+        elif path == "/api/portfolio/expiry-check/status":
+            self._send_json(200, expiry_check_supervisor.get_status())
+
+        elif path == "/api/portfolio/expiry-check/export":
+            import io, csv
+            st_data = expiry_check_supervisor.get_status()
+            output = io.StringIO()
+            writer = csv.writer(output)
+            writer.writerow([
+                "Domain", "Registrar", "Akun", "Tanggal Expired", "Sisa Hari",
+                "Tanggal Daftar", "Nameservers", "Sumber", "Keterangan",
+            ])
+            for r in st_data.get("results", []):
+                dl = r.get("days_left")
+                writer.writerow([
+                    _csv_safe(r.get("domain", "")),
+                    _csv_safe(r.get("registrar", "")),
+                    _csv_safe(r.get("account_label", "")),
+                    _csv_safe(r.get("expiry_date", "")),
+                    "" if dl is None else str(dl),
+                    _csv_safe(r.get("registered_date", "")),
+                    _csv_safe("; ".join(r.get("nameservers") or [])),
+                    _csv_safe(r.get("source", "")),
+                    _csv_safe(r.get("detail", "")),
+                ])
+            payload = ("\ufeff" + output.getvalue()).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="cek_expired_domain.csv"')
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
 
         elif path == "/api/portfolio/export":
             import io, csv
@@ -2511,6 +2545,33 @@ class FlareSuiteWebHandler(SimpleHTTPRequestHandler):
             self._send_json(200, res)
 
         # DOMAIN PORTFOLIO POST ROUTES
+        elif path == "/api/portfolio/expiry-check/start":
+            items = body.get("domains", [])
+            if not isinstance(items, list) or not items:
+                self._send_error(400, "Daftar domain kosong.")
+                return
+            if len(items) > MAX_BULK_ITEMS:
+                self._send_error(400, f"Maksimal {MAX_BULK_ITEMS} domain per batch.")
+                return
+            force_live = bool(body.get("force_live", False))
+            threads = _safe_int(body.get("threads", 10), 10, min_val=1, max_val=15)
+            timeout = _safe_float(body.get("timeout", 8.0), 8.0, min_val=3.0, max_val=20.0)
+            res = expiry_check_supervisor.start(
+                domains=items, force_live=force_live, num_threads=threads, timeout=timeout
+            )
+            if res.get("success"):
+                self._send_json(200, res)
+            else:
+                self._send_error(400, res.get("error", "Gagal memulai cek expired massal."))
+
+        elif path == "/api/portfolio/expiry-check/cancel":
+            expiry_check_supervisor.stop()
+            self._send_json(200, {"success": True, "cancelled": True})
+
+        elif path == "/api/portfolio/expiry-check/reset":
+            res = expiry_check_supervisor.reset()
+            self._send_json(200, res)
+
         elif path == "/api/portfolio/sync/start":
             acc_id = body.get("account_id")
             if acc_id is not None:

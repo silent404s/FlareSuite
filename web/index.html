@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.3.0">
+  <link rel="stylesheet" href="css/style.css?v=2.3.1">
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%238b0000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z%22/></svg>">
 </head>
@@ -36,7 +36,7 @@
             <div class="brand-title">
               FlareSuite
               <span class="brand-badge" id="appVersionBadge" style="cursor: pointer;"
-                title="Klik untuk melihat Log Update">v2.3.0</span>
+                title="Klik untuk melihat Log Update">v2.3.1</span>
             </div>
           </div>
         </div>
@@ -718,6 +718,16 @@
                 <path d="M12 5v14" />
               </svg>
               <span>Tambah / Import</span>
+            </button>
+            <button class="btn btn-sm" id="btnOpenPortfolioExpiryCheck"
+              title="Cek tanggal expired dari daftar domain yang Anda tempel (DB Lokal + RDAP Live)">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+              <span>Cek Expired List</span>
             </button>
             <button class="btn btn-sm" id="btnOpenPortfolioMissingFinder">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24">
@@ -1522,7 +1532,7 @@
           <div>
             <div style="font-size: 16px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 10px;">
               <span>Versi Aplikasi</span>
-              <span class="badge badge-neutral" id="logLocalVersionBadge">v2.3.0</span>
+              <span class="badge badge-neutral" id="logLocalVersionBadge">v2.3.1</span>
               <span id="logUpdateStatusBadge" class="badge badge-success">Memeriksa...</span>
             </div>
             <div id="logUpdateMeta" style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">
@@ -2659,6 +2669,85 @@
     </div>
   </div>
 
+  <!-- MODAL: CEK EXPIRED LIST DOMAIN (BULK) -->
+  <div class="modal-overlay" id="modalPortfolioExpiryCheck">
+    <div class="modal-content" style="max-width: 1100px; width: 96%;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-default);">
+        <h3 style="font-size: 15px; font-weight: 600;">Cek Expired List Domain (Portfolio + RDAP Live)</h3>
+        <button type="button" class="btn btn-sm btn-ghost modal-close" data-close-modal="modalPortfolioExpiryCheck">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; max-height: 82vh; overflow-y: auto;">
+        <div style="display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: stretch;">
+          <textarea id="pfExpCheckInput" class="textarea" rows="5"
+            placeholder="Tempel daftar domain yang ingin dicek tanggal expired-nya (1 per baris):&#10;domain1.com&#10;domain2.net&#10;https://domain3.org"></textarea>
+          <div style="display: flex; flex-direction: column; gap: 6px; min-width: 190px; justify-content: space-between;">
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <button type="button" class="btn btn-primary" id="btnPfExpCheckStart">Mulai Cek Expired</button>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn btn-sm btn-danger" id="btnPfExpCheckCancel" style="flex: 1;" disabled>Batalkan</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btnPfExpCheckReset" style="flex: 1;">Reset</button>
+              </div>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn btn-sm btn-ghost" id="btnPfExpCheckCopy" style="flex: 1;" disabled>Copy Hasil</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btnPfExpCheckExport" style="flex: 1;" disabled>Export CSV</button>
+              </div>
+            </div>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-secondary); cursor: pointer;">
+              <input type="checkbox" id="pfExpCheckForceLive">
+              <span>Paksa cek RDAP Live semua</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="pfExpCheckProgressBox" style="display: none;">
+          <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px;">
+            <span id="pfExpCheckProgressLabel" style="color: #fff;">Memeriksa tanggal expired...</span>
+            <span id="pfExpCheckProgressCount" style="font-family: var(--font-mono); color: var(--brand); font-weight: 600;">0 / 0</span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="pfExpCheckProgressBar"></div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;" id="pfExpCheckFilterBar">
+            <button type="button" class="btn btn-sm btn-primary pf-exp-filter-btn" data-filter="all">Semua (<span id="pfExpCntAll">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-ghost pf-exp-filter-btn" data-filter="expired">Sudah Lewat (<span id="pfExpCntExpired">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-ghost pf-exp-filter-btn" data-filter="exp7">&le; 7 Hari (<span id="pfExpCnt7">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-ghost pf-exp-filter-btn" data-filter="exp30">&le; 30 Hari (<span id="pfExpCnt30">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-ghost pf-exp-filter-btn" data-filter="exp60">&le; 60 Hari (<span id="pfExpCnt60">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-ghost pf-exp-filter-btn" data-filter="safe">Aman (<span id="pfExpCntSafe">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-ghost pf-exp-filter-btn" data-filter="unknown">Gagal / N/A (<span id="pfExpCntUnknown">0</span>)</button>
+          </div>
+          <input type="text" id="pfExpCheckSearch" class="input" placeholder="Filter domain / registrar..." style="width: 210px; height: 30px; font-size: 12px;">
+        </div>
+
+        <div class="table-container" style="max-height: 400px; overflow-y: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 36px; text-align: center;">No</th>
+                <th>Domain (klik copy)</th>
+                <th>Registrar / Akun</th>
+                <th>Tgl Expired</th>
+                <th>Sisa Hari</th>
+                <th>Tgl Daftar</th>
+                <th>NS &amp; Sumber</th>
+              </tr>
+            </thead>
+            <tbody id="pfExpCheckTableBody">
+              <tr>
+                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                  Tempel daftar domain di atas lalu klik <strong>Mulai Cek Expired</strong>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: ABUSE REPORT TEMPLATE GENERATOR -->
   <div class="modal-overlay" id="modalAbuseTemplate">
     <div class="modal-content" style="max-width: 680px; width: 95%;">
@@ -2688,7 +2777,7 @@
   <!-- UNIVERSAL TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="js/main.js?v=2.3.0"></script>
+  <script src="js/main.js?v=2.3.1"></script>
 </body>
 
 </html>
